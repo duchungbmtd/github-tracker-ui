@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - Select UI Prototype</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        :root {
+            --bg-color: #0d1117;
+            --text-main: #c9d1d9;
+            --accent-1: #58a6ff;
+            --accent-2: #10B981;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-image: radial-gradient(circle at 50% 0%, rgba(88, 166, 255, 0.1), transparent 60%);
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            padding: 60px 20px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #fff;
+            letter-spacing: -1px;
+        }
+
+        p.subtitle {
+            font-size: 1.2rem;
+            color: #8b949e;
+            margin-bottom: 60px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        .option-card {
+            background: rgba(22, 27, 34, 0.4);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 28px;
+            padding: 40px 30px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+        }
+
+        .option-card:hover {
+            transform: translateY(-12px);
+            border-color: rgba(255,255,255,0.2);
+        }
+
+        .option-1:hover { border-color: rgba(88, 166, 255, 0.5); box-shadow: 0 20px 40px rgba(88, 166, 255, 0.15); }
+        .option-2:hover { border-color: rgba(16, 185, 129, 0.5); box-shadow: 0 20px 40px rgba(16, 185, 129, 0.15); }
+
+        .icon-wrapper {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 24px;
+            font-size: 2rem;
+        }
+
+        .option-1 .icon-wrapper { background: rgba(88, 166, 255, 0.1); color: var(--accent-1); }
+        .option-2 .icon-wrapper { background: rgba(16, 185, 129, 0.1); color: var(--accent-2); }
+
+        .option-card h2 {
+            font-size: 1.8rem;
+            color: #fff;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .option-card p {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: #8b949e;
+            margin-bottom: 30px;
+        }
+
+        .features {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            text-align: left;
+            width: 100%;
+        }
+
+        .features li {
+            padding: 12px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .option-1 .features li::before {
+            content: "✓";
+            color: var(--accent-1);
+            font-weight: bold;
+        }
+
+        .option-2 .features li::before {
+            content: "✓";
+            color: var(--accent-2);
+            font-weight: bold;
+        }
+
+        .features li:last-child { border-bottom: none; }
+
+        .btn-view {
+            margin-top: 35px;
+            padding: 14px 30px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 1.05rem;
+            transition: all 0.3s;
+            width: 100%;
+            text-align: center;
+        }
+
+        .option-1 .btn-view { background: var(--accent-1); color: #000; }
+        .option-2 .btn-view { background: var(--accent-2); color: #000; }
+
+        .option-card:hover .btn-view { transform: scale(1.03); opacity: 0.95; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>GitHub Tracker</h1>
+        <p class="subtitle">Select a User Interface Prototype</p>
+
+        <div class="options-grid">
+            <!-- Option 1 -->
+            <a href="./option1/index.html" class="option-card option-1">
+                <div class="icon-wrapper">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                </div>
+                <h2>Option 1</h2>
+                <p>Giao diện mô phỏng phong cách <strong>macOS Glassmorphism</strong>, sử dụng Vanilla CSS/JS mượt mà thay thế hoàn toàn thư viện bên ngoài.</p>
+                
+                <ul class="features">
+                    <li>Multi Document Input Sources</li>
+                    <li>Sáng tạo Module Phân tích PR sâu sắc</li>
+                    <li>Hiệu ứng chuyển cảnh (Modals) tự do mượt mà</li>
+                    <li>Phục vụ làm trình chiếu dự án (Present)</li>
+                </ul>
+
+                <div class="btn-view">Trải nghiệm Option 1</div>
+            </a>
+
+            <!-- Option 2 -->
+            <a href="./option2/index.html" class="option-card option-2">
+                <div class="icon-wrapper">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                </div>
+                <h2>Option 2</h2>
+                <p>Giao diện <strong>AI Sync Monitor Dashboard</strong> phẳng, sử dụng công nghệ TailwindCSS, tập trung vào theo dõi nhịp điệu (Live Monitoring).</p>
+                
+                <ul class="features">
+                    <li>Biểu đồ tương tác thời gian thực</li>
+                    <li>Hiệu ứng Live Status Pulse sáng tạo</li>
+                    <li>Luồng Onboarding khởi chạy cực chất</li>
+                    <li>Hệ thống lưu trữ Sync History rõ ràng</li>
+                </ul>
+
+                <div class="btn-view">Trải nghiệm Option 2</div>
+            </a>
+        </div>
+    </div>
+
+</body>
+</html>
