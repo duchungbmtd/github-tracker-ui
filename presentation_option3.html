@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - Cinematic Layout</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;600;800;900&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #0d1117;
+            color: #ffffff;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+        }
+        
+        .presentation-container { width: 100%; height: 100%; position: relative; }
+
+        .slide {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; visibility: hidden;
+            transition: opacity 1.2s cubic-bezier(0.165, 0.84, 0.44, 1), visibility 1.2s;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 2rem; background-color: #0d1117;
+        }
+        .slide.active { opacity: 1; visibility: visible; }
+
+        .glass-panel {
+            background: rgba(33, 38, 45, 0.4);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px; padding: 2rem; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .controls {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 20px; z-index: 100; opacity: 0.2; transition: opacity 0.3s;
+        }
+        .controls:hover { opacity: 1; }
+        button {
+            background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white;
+            padding: 8px 16px; border-radius: 8px; cursor: pointer;
+            font-family: 'Roboto', sans-serif; font-size: 0.9rem; transition: all 0.3s;
+        }
+        button:hover { background: rgba(255,255,255,0.1); }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .super-title { font-size: 2rem; font-weight: 300; letter-spacing: 4px; text-transform: uppercase; color: #8b949e; margin-bottom: 2rem; }
+        h1 { font-size: 5rem; font-weight: 800; text-align: center; letter-spacing: -1px; line-height: 1.1; margin-bottom: 1rem; }
+        p.subtitle { font-family: 'Roboto', sans-serif; font-size: 1.5rem; color: #8b949e; text-align: center; max-width: 600px; font-weight: 400;}
+        
+        .accent-blue { color: #58a6ff; text-shadow: 0 0 40px rgba(88, 166, 255, 0.5); }
+        .accent-red { color: #ff7b72; text-shadow: 0 0 40px rgba(255, 123, 114, 0.5); }
+        .accent-green { color: #3fb950; text-shadow: 0 0 40px rgba(63, 185, 80, 0.5); }
+        .accent-purple { color: #d2a8ff; text-shadow: 0 0 40px rgba(210, 168, 255, 0.5); }
+
+        /* S-0: Hook Number */
+        .hook-number {
+            font-size: 20rem; font-weight: 900; line-height: 1;
+            background: linear-gradient(180deg, #ff7b72, transparent);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            opacity: 0; transform: scale(0.6); transition: all 2s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        #s-0.active .hook-number { opacity: 1; transform: scale(1); }
+
+        /* S-2: Chaos */
+        .teams-container { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 1000px; margin-top: 4rem; }
+        .team { font-size: 1.5rem; padding: 2rem; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); font-weight: 600; width: 250px; text-align: center;}
+        .code-chaos { position: relative; width: 400px; height: 150px; display: flex; justify-content: center; align-items: center; }
+        .code-line { position: absolute; height: 2px; width: 100px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); opacity: 0; }
+        
+        #s-chaos.active .cl-1 { animation: clash-right 1.5s infinite ease-in; top: 30%; left: 0; background: linear-gradient(90deg, transparent, #ff7b72, transparent); }
+        #s-chaos.active .cl-2 { animation: clash-left 1.5s infinite ease-in 0.3s; top: 50%; right: 0; background: linear-gradient(90deg, transparent, #79c0ff, transparent); }
+        #s-chaos.active .cl-3 { animation: clash-right 1.5s infinite ease-in 0.6s; top: 70%; left: 0; background: linear-gradient(90deg, transparent, #ff7b72, transparent); }
+        
+        @keyframes clash-right { 0% { transform: translateX(-50px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateX(150px); opacity: 0; } }
+        @keyframes clash-left { 0% { transform: translateX(50px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateX(-150px); opacity: 0; } }
+        
+        .ai-broken-container { font-size: 4rem; z-index: 10; }
+        .glitch-text { position: relative; color: #8b949e; }
+        #s-chaos.active .glitch-text::before, #s-chaos.active .glitch-text::after { content: 'AI_LOST'; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #s-chaos.active .glitch-text::before { left: 2px; text-shadow: -2px 0 #ff7b72; animation: glitch-anim 2s infinite linear alternate-reverse; }
+        #s-chaos.active .glitch-text::after { left: -2px; text-shadow: -2px 0 #79c0ff; animation: glitch-anim 3s infinite linear alternate-reverse; }
+
+        @keyframes glitch-anim {
+            0% { clip-path: inset(20% 0 80% 0); } 20% { clip-path: inset(60% 0 10% 0); } 40% { clip-path: inset(40% 0 50% 0); }
+            60% { clip-path: inset(80% 0 5% 0); } 80% { clip-path: inset(10% 0 70% 0); } 100% { clip-path: inset(30% 0 20% 0); }
+        }
+
+        /* S-3: Documents Rot */
+        #s-3.active h1 { animation: pulse-opacity 4s infinite alternate; }
+        @keyframes pulse-opacity { 0% { opacity: 1; } 100% { opacity: 0.3; } }
+
+        /* S-5: Flow 1 (Doc Sync) */
+        .flow-container { display: flex; align-items: center; gap: 0; margin-top: 4rem; justify-content: center; }
+        .flow-icon { font-size: 4rem; z-index: 2; background: #0d1117; padding: 20px; border-radius: 50%; opacity: 0; transform: translateY(20px); transition: all 0.8s ease; }
+        .flow-line { height: 2px; width: 150px; background: rgba(255,255,255,0.1); position: relative; overflow: hidden; opacity: 0; transition: opacity 0.5s; }
+        
+        #s-flow.active .fi-1 { opacity: 1; transform: translateY(0); transition-delay: 0.5s; }
+        #s-flow.active .fl-1 { opacity: 1; transition-delay: 1s; }
+        #s-flow.active .fi-2 { opacity: 1; transform: translateY(0); transition-delay: 1.5s; text-shadow: 0 0 30px rgba(88, 166, 255, 0.8); }
+        #s-flow.active .flow-line::after {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, #58a6ff, transparent); animation: shoot-light 2s infinite 1.2s;
+        }
+
+        /* S-6: Flow 2 (Slack) */
+        #s-slack.active .fi-slack { opacity: 1; transform: translateY(0); text-shadow: 0 0 30px rgba(63, 185, 80, 0.8); }
+        #s-slack.active .fl-slack { opacity: 1; }
+        #s-slack.active .flow-line::after {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, #3fb950, transparent); animation: shoot-light 2s infinite;
+        }
+
+        @keyframes shoot-light { 0% { left: -50%; } 100% { left: 150%; } }
+
+        /* S-8: Engine Animation */
+        .infographic-engine { display: flex; align-items: center; justify-content: center; gap: 40px; margin-top: 3rem; }
+        .data-inputs { display: flex; flex-direction: column; gap: 20px; }
+        .data-pill { 
+            padding: 20px 40px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); 
+            border-radius: 40px; font-weight: 600; letter-spacing: 1px; font-size: 1.2rem;
+            opacity: 0; transform: translateX(-50px); transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #s-engine.active .data-pill:nth-child(1) { opacity: 1; transform: translateX(0); transition-delay: 0.3s; border-left: 4px solid #ff7b72; }
+        #s-engine.active .data-pill:nth-child(2) { opacity: 1; transform: translateX(0); transition-delay: 0.6s; border-left: 4px solid #d2a8ff; }
+        #s-engine.active .data-pill:nth-child(3) { opacity: 1; transform: translateX(0); transition-delay: 0.9s; border-left: 4px solid #3fb950; }
+
+        .syn-core {
+            width: 200px; height: 200px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(210,168,255,0.2) 0%, transparent 70%);
+            border: 1px solid rgba(210,168,255,0.5);
+            display: flex; align-items: center; justify-content: center; font-size: 6rem;
+            position: relative; opacity: 0; transform: scale(0.5); transition: all 1.2s cubic-bezier(0.165, 0.84, 0.44, 1) 1.5s;
+        }
+        #s-engine.active .syn-core { opacity: 1; transform: scale(1); animation: float-core 4s infinite ease-in-out 2.5s; }
+        .syn-core::before {
+            content: ''; position: absolute; top: -15px; left: -15px; right: -15px; bottom: -15px;
+            border-radius: 50%; border: 2px dashed rgba(210,168,255,0.4); animation: spin 10s infinite linear;
+        }
+        @keyframes float-core { 0%, 100% { transform: translateY(0); box-shadow: 0 0 20px rgba(210,168,255,0.2); } 50% { transform: translateY(-20px); box-shadow: 0 30px 60px rgba(210,168,255,0.5); } }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* S-9: Member View (Progress) */
+        .dashboard-mockup { width: 800px; margin-top: 4rem; opacity: 0; transform: translateY(30px); transition: all 1s ease 0.5s;}
+        .dashboard-card { background: rgba(22, 27, 34, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 2rem; }
+        
+        #s-member.active .dashboard-mockup { opacity: 1; transform: translateY(0); }
+        .progress-track { width: 100%; height: 30px; background: #0d1117; border-radius: 15px; overflow: hidden; margin: 30px 0; border: 1px solid #30363d; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #238636, #3fb950); width: 0%; transition: width 3s cubic-bezier(0.22, 1, 0.36, 1); }
+        #s-member.active .progress-fill { width: 100%; transition-delay: 1.5s; }
+        
+        .verify-badge { opacity: 0; transform: scale(0.5); transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: inline-block; }
+        #s-member.active .verify-badge { opacity: 1; transform: scale(1); transition-delay: 4.5s; }
+
+        /* S-10: Leader View (Checklist) */
+        #s-leader.active .dashboard-mockup { opacity: 1; transform: translateY(0); }
+        .task-list { display: flex; flex-direction: column; gap: 15px; margin-top: 30px; }
+        .task-item {
+            background: rgba(13, 17, 23, 0.9); padding: 20px; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center; border: 1px solid #30363d;
+            font-size: 1.2rem; opacity: 0; transform: translateX(-40px); transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #s-leader.active .task-item { opacity: 1; transform: translateX(0); }
+        #s-leader.active .task-item:nth-child(1) { transition-delay: 1.0s; border-color: #3fb950; box-shadow: 0 0 20px rgba(63,185,80,0.1); }
+        #s-leader.active .task-item:nth-child(2) { transition-delay: 2.0s; border-color: #ff7b72; box-shadow: 0 0 20px rgba(255,123,114,0.1); }
+        #s-leader.active .task-item:nth-child(3) { transition-delay: 3.0s; border-color: #3fb950; box-shadow: 0 0 20px rgba(63,185,80,0.1); }
+
+        /* CTA */
+        .cta-btn {
+            margin-top: 4rem; padding: 25px 60px; font-size: 1.8rem; font-weight: 800; font-family: 'Montserrat';
+            background: linear-gradient(135deg, #2ea043, #238636); color: white; border: none; border-radius: 50px;
+            cursor: pointer; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 40px rgba(35, 134, 54, 0.4); opacity: 0; transform: translateY(30px);
+        }
+        #s-cta.active .cta-btn { opacity: 1; transform: translateY(0); transition-delay: 0.8s; }
+        .cta-btn:hover { background: linear-gradient(135deg, #3fb950, #2ea043); transform: translateY(-8px) scale(1.05) !important; box-shadow: 0 20px 50px rgba(35, 134, 54, 0.6); }
+
+        #blackout {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.5s;
+        }
+        #blackout.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <div id="blackout"></div>
+
+    <div class="presentation-container">
+        
+        <!-- SLIDE 1: HOOK (Number) -->
+        <div class="slide active" id="s-0">
+            <div class="hook-number">0</div>
+        </div>
+
+        <!-- SLIDE 2: HOOK (Context) -->
+        <div class="slide" id="s-1">
+            <h1>Shared <span class="accent-red">Context.</span></h1>
+            <p class="subtitle" style="margin-top: 2rem;">The silent killer of cross-border engineering.</p>
+        </div>
+
+        <!-- SLIDE 3: PAIN (Chaos) -->
+        <div class="slide" id="s-chaos">
+            <div class="super-title">The Reality</div>
+            <h1>Lost in <span class="accent-red">Translation.</span></h1>
+            <div class="teams-container">
+                <div class="team" style="color: #ff7b72; text-shadow: 0 0 20px rgba(255,123,114,0.3);">🇻🇳 Frontend</div>
+                <div class="code-chaos">
+                    <div class="code-line cl-1"></div>
+                    <div class="code-line cl-2"></div>
+                    <div class="code-line cl-3"></div>
+                    <div class="ai-broken-container"><div class="glitch-text" style="font-weight: 900; letter-spacing: 2px;">AI_LOST</div></div>
+                </div>
+                <div class="team" style="color: #79c0ff; text-shadow: 0 0 20px rgba(121,192,255,0.3);">🇯🇵 Backend</div>
+            </div>
+            <p class="subtitle" style="margin-top: 3rem;">Teams push code. Specs stay still.</p>
+        </div>
+
+        <!-- SLIDE 4: PAIN (Rot) -->
+        <div class="slide" id="s-3">
+            <h1>Documents <span class="accent-red">Rot.</span></h1>
+            <p class="subtitle" style="margin-top: 2rem;">AI Agents work blindly on outdated specifications.</p>
+        </div>
+
+        <!-- SLIDE 5: PIVOT -->
+        <div class="slide" id="s-4">
+            <div class="super-title" style="color: #58a6ff;">The Solution</div>
+            <h1>Enter<br>GitHub <span class="accent-blue">Tracker.</span></h1>
+        </div>
+
+        <!-- SLIDE 6: AHA 1 (Flow) -->
+        <div class="slide" id="s-flow">
+            <h1>Automated <span class="accent-blue">Visibility.</span></h1>
+            <div class="flow-container">
+                <div class="flow-icon fi-1" title="Git Commit">💻</div>
+                <div class="flow-line fl-1"></div>
+                <div class="flow-icon fi-2" title="Auto Document Spec">📄</div>
+            </div>
+            <p class="subtitle" style="margin-top: 4rem;">Code pushes automatically rewrite the Documents.</p>
+        </div>
+
+        <!-- SLIDE 7: AHA 2 (Slack) -->
+        <div class="slide" id="s-slack">
+            <h1>Cross-Border <span class="accent-green">Notifications.</span></h1>
+            <div class="flow-container">
+                <div class="flow-icon fi-slack" style="background: rgba(63, 185, 80, 0.1); border: 2px solid #3fb950; border-radius: 20px; font-family: 'Roboto'; font-size: 1.5rem; color: #3fb950; font-weight: bold; width: auto; padding: 20px 40px;">#jp-vn-sync</div>
+                <div class="flow-line fl-slack" style="width: 100px;"></div>
+                <div class="flow-icon fi-slack" style="font-size: 4rem;">💬</div>
+            </div>
+            <p class="subtitle" style="margin-top: 4rem;">Real-time Slack proxy integration. Nobody is left in the dark.</p>
+        </div>
+
+        <!-- SLIDE 8: CORE CONCEPT -->
+        <div class="slide" id="s-7">
+            <div class="super-title">The Evolution</div>
+            <h1>Not just tracking.<br>We <span class="accent-purple">Synthesize.</span></h1>
+            <p class="subtitle" style="margin-top: 2rem;">The AI evaluates Reality against Expectations.</p>
+        </div>
+
+        <!-- SLIDE 9: THE PROOF (Engine) -->
+        <div class="slide" id="s-engine">
+            <h1>The <span class="accent-purple">Engine.</span></h1>
+            <div class="infographic-engine">
+                <div class="data-inputs">
+                    <div class="data-pill">Pull Request Diff</div>
+                    <div class="data-pill">Architecture Specs</div>
+                    <div class="data-pill">Jira Requirements</div>
+                </div>
+                <div style="font-size: 3rem; color: #8b949e; margin: 0 10px;">➔</div>
+                <div class="syn-core">🧠</div>
+            </div>
+        </div>
+
+        <!-- SLIDE 10: THE VISION (Member) -->
+        <div class="slide" id="s-member">
+            <div class="super-title">For Members</div>
+            <h1>Absolute <span class="accent-green">Confidence.</span></h1>
+            
+            <div class="dashboard-mockup">
+                <div class="dashboard-card">
+                    <h3 style="color: #58a6ff; font-size: 2rem; margin-bottom: 20px;">Requirement Coverage</h3>
+                    <p style="font-size: 1.2rem; color: #8b949e;">Analyzing 41 Use Cases against 12 modified files...</p>
+                    <div class="progress-track"><div class="progress-fill"></div></div>
+                    <div style="text-align: right;">
+                        <span class="verify-badge" style="color: #3fb950; font-weight: 800; font-size: 1.5rem;">✔ 100% Verified</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 11: THE VISION (Leader) -->
+        <div class="slide" id="s-leader">
+            <div class="super-title">For Leaders</div>
+            <h1>Total <span class="accent-blue">Control.</span></h1>
+            
+            <div class="dashboard-mockup">
+                <div class="dashboard-card">
+                    <h3 style="color: #d2a8ff; font-size: 2rem;">Sprint Real-time Status</h3>
+                    <div class="task-list">
+                        <div class="task-item">
+                            <span>Authentication API (Team JP)</span>
+                            <span style="color: #3fb950; font-weight: bold;">✔ Specs Met</span>
+                        </div>
+                        <div class="task-item">
+                            <span>Payment Screen UI (Team VN)</span>
+                            <span style="color: #ff7b72; font-weight: bold;">⚠ Missing Edge Case</span>
+                        </div>
+                        <div class="task-item">
+                            <span>Database Migration (Team JP)</span>
+                            <span style="color: #3fb950; font-weight: bold;">✔ Met & Reviewed</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 12: CTA -->
+        <div class="slide" id="s-cta">
+            <h1>Build the<br>AI Workspace.</h1>
+            <button class="cta-btn">Initialize System ➔</button>
+            <p style="margin-top: 3rem; font-family: 'Roboto'; color: #484f58; font-size: 1rem; text-transform: uppercase; letter-spacing: 2px;">Press 'B' to Blackout Screen</p>
+        </div>
+
+    </div>
+
+    <div class="controls">
+        <button id="prevBtn" disabled>&#8592; Prev</button>
+        <span id="slideIndicator" style="margin: 0 15px; font-weight: 500; line-height: 35px; color: #8b949e; font-family: 'Roboto';">1 / 12</span>
+        <button id="nextBtn">Next &#8594;</button>
+    </div>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const slideIndicator = document.getElementById('slideIndicator');
+        const blackout = document.getElementById('blackout');
+        let currentSlide = 0;
+
+        function updateSlides() {
+            slides.forEach((slide, index) => {
+                if (index === currentSlide) {
+                    slide.classList.add('active');
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+
+            slideIndicator.textContent = `${currentSlide + 1} / ${slides.length}`;
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === slides.length - 1;
+        }
+
+        prevBtn.addEventListener('click', () => {
+            if (currentSlide > 0) { currentSlide--; updateSlides(); }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentSlide < slides.length - 1) { currentSlide++; updateSlides(); }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' && currentSlide < slides.length - 1) {
+                currentSlide++; updateSlides();
+            } else if (e.key === 'ArrowLeft' && currentSlide > 0) {
+                currentSlide--; updateSlides();
+            } else if (e.key.toLowerCase() === 'b') {
+                blackout.classList.toggle('active');
+            }
+        });
+    </script>
+</body>
+</html>

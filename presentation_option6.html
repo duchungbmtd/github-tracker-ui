@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - Living Document</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #0d1117; color: #e6edf3;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+        }
+
+        .slide {
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 30px 40px; width: 100%;
+        }
+
+        h1 { font-size: 2.8rem; font-weight: 900; margin-bottom: 10px; text-align: center; }
+        .subtitle {
+            font-family: 'Inter'; font-size: 1.1rem; color: #8b949e;
+            text-align: center; max-width: 820px; line-height: 1.65; margin-bottom: 28px;
+            min-height: 72px; /* prevent layout jump on text change */
+        }
+
+        /* =====================================================
+           SCENE — single container, two states
+           ===================================================== */
+        .scene {
+            position: relative;
+            width: 960px; height: 285px;
+        }
+
+        /* State-aware visibility */
+        .show-problem                        { transition: opacity 0.5s ease; }
+        .show-solution                       { opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+        .scene.solved .show-problem          { opacity: 0; pointer-events: none; }
+        .scene.solved .show-solution         { opacity: 1; pointer-events: all; }
+
+        /* =====================================================
+           SHARED: Teams
+           ===================================================== */
+        .team-node {
+            position: absolute;
+            display: flex; align-items: center; gap: 8px;
+            padding: 9px 14px; border-radius: 10px; border: 1.5px solid;
+            font-weight: 700; font-size: 0.9rem;
+            background: rgba(255,255,255,0.04);
+        }
+        .t-vn { left: 0; top: 36px;  border-color: #ff7b72; color: #ff7b72; }
+        .t-jp { left: 0; top: 108px; border-color: #79c0ff; color: #79c0ff; }
+
+        /* Visibility separator */
+        .novis-sep {
+            position: absolute; left: 0; top: 82px;
+            width: 148px; height: 24px;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .novis-dash { flex: 1; height: 1px; background: rgba(255,166,87,0.3); }
+        .novis-txt  { font-family: 'Inter'; font-size: 0.58rem; color: #ffa657; font-weight: 600; white-space: nowrap; }
+
+        /* Commit paths */
+        .cp { position: absolute; height: 2px; background: rgba(255,255,255,0.1); }
+        .cp-vn { left: 148px; top:  54px; width: 110px; }
+        .cp-jp { left: 148px; top: 126px; width: 110px; }
+
+        .dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; top: -3px; opacity: 0; }
+        .dot-vn { background: #ff7b72; box-shadow: 0 0 6px #ff7b72; animation: fly-right 0.85s infinite linear; }
+        .dot-jp { background: #79c0ff; box-shadow: 0 0 6px #79c0ff; animation: fly-right 0.85s infinite linear 0.35s; }
+
+        /* =====================================================
+           SHARED: Repository
+           ===================================================== */
+        .repo-node {
+            position: absolute; left: 258px; top: 44px;
+            width: 115px; height: 115px;
+            background: #161b22; border: 2px solid #30363d; border-radius: 14px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
+            transition: border-color 0.5s ease, box-shadow 0.5s ease;
+        }
+        .repo-ico  { font-size: 2rem; }
+        .repo-lbl  { font-family: 'Inter'; font-size: 0.65rem; color: #8b949e; }
+
+        .scene:not(.solved) .repo-node { animation: repo-active 3s infinite ease-in-out; }
+        .scene.solved       .repo-node { animation: none; border-color: #30363d; }
+        @keyframes repo-active {
+            0%,100% { border-color: #30363d; }
+            50%     { border-color: #ff7b72; box-shadow: 0 0 18px rgba(255,123,114,0.2); }
+        }
+
+        /* =====================================================
+           SHARED: Doc card — transitions between states
+           ===================================================== */
+        .doc-card {
+            position: absolute; right: 0; top: 20px;
+            width: 210px; border-radius: 14px; padding: 18px 20px;
+            display: flex; flex-direction: column; gap: 10px;
+            border: 2px solid;
+            transition: border-color 0.7s ease, background 0.7s ease;
+        }
+        .doc-card.stale { background: rgba(248,81,73,0.07);   border-color: rgba(248,81,73,0.3); }
+        .doc-card.fresh { background: rgba(63,185,80,0.08);   border-color: rgba(63,185,80,0.55); }
+
+        .dc-head { display: flex; align-items: center; gap: 9px; }
+        .dc-ico  { font-size: 1.7rem; }
+        .dc-ttl  { font-weight: 700; font-size: 0.9rem; }
+        .dc-tag  {
+            font-family: 'Inter'; font-size: 0.68rem;
+            padding: 3px 8px; border-radius: 4px; display: inline-block;
+            transition: background 0.7s, color 0.7s;
+        }
+        .stale .dc-tag { background: rgba(248,81,73,0.15); color: #f85149; }
+        .fresh .dc-tag { background: rgba(63,185,80,0.15);  color: #3fb950; }
+        .dc-ts {
+            font-family: 'Inter'; font-size: 0.72rem; font-weight: 600;
+            display: flex; align-items: center; gap: 5px;
+            transition: color 0.7s;
+        }
+        .stale .dc-ts { color: #f85149; }
+        .fresh .dc-ts { color: #3fb950; }
+        .dc-lines { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+        .dc-line  { height: 6px; border-radius: 3px; transition: background 0.7s; }
+        .stale .dc-line { background: rgba(255,255,255,0.07); }
+        .fresh .dc-line { background: rgba(63,185,80,0.22); }
+
+        .scene:not(.solved) .doc-card { animation: stale-pulse 5s infinite ease-in-out; }
+        .scene.solved       .doc-card { animation: none; opacity: 1; }
+        @keyframes stale-pulse { 0%,100% { opacity: 1; } 60% { opacity: 0.4; } }
+
+        /* =====================================================
+           PROBLEM-ONLY elements
+           ===================================================== */
+
+        /* Broken dashed line: repo → doc */
+        .broken-line {
+            position: absolute; left: 373px; top: 100px; width: 377px; height: 2px;
+            background: repeating-linear-gradient(
+                90deg, #30363d 0, #30363d 6px, transparent 6px, transparent 14px
+            );
+        }
+        .dot-rare { background: #6e7681; box-shadow: 0 0 5px #484f58; animation: fly-right 4s infinite linear 1s; }
+        .broken-badge {
+            position: absolute; left: 488px; top: 80px;
+            font-family: 'Inter'; font-size: 0.67rem; color: #484f58;
+            font-style: italic; white-space: nowrap;
+        }
+
+        /* Repo → Agent vertical beam */
+        .repo-down-beam {
+            position: absolute; left: 314px; top: 159px;
+            width: 3px; height: 41px;
+            background: linear-gradient(180deg, #d2a8ff, rgba(210,168,255,0.1));
+            border-radius: 2px;
+        }
+        .rdb-dot {
+            position: absolute; width: 8px; height: 8px; border-radius: 50%;
+            left: -2.5px; opacity: 0;
+            background: #d2a8ff; box-shadow: 0 0 6px #d2a8ff;
+            animation: fly-down 1.2s infinite linear;
+        }
+        .repo-down-label {
+            position: absolute; left: 326px; top: 174px;
+            font-family: 'Inter'; font-size: 0.65rem; color: #6e7681;
+            font-style: italic; white-space: nowrap;
+        }
+
+        /* AI Agent — Problem state */
+        .agent-box {
+            position: absolute;
+            width: 220px;
+            border: 1.5px solid rgba(210,168,255,0.35);
+            border-radius: 12px; padding: 10px 14px;
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(210,168,255,0.05);
+        }
+        .agent-problem { left: 248px; top: 205px; }
+        .scene:not(.solved) .agent-problem { animation: agent-tired 4s infinite ease-in-out; }
+        @keyframes agent-tired {
+            0%,100% { border-color: rgba(210,168,255,0.35); }
+            50%     { border-color: rgba(248,81,73,0.5); box-shadow: 0 0 16px rgba(248,81,73,0.12); }
+        }
+
+        .a-ico  { font-size: 1.6rem; flex-shrink: 0; }
+        .a-name { font-weight: 700; font-size: 0.88rem; color: #d2a8ff; }
+        .a-status { font-family: 'Inter'; font-size: 0.68rem; color: #8b949e; display: flex; align-items: center; gap: 4px; }
+        .a-ok     { font-family: 'Inter'; font-size: 0.68rem; color: #3fb950; }
+
+        .spin { display: inline-block; animation: spin 1.2s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* =====================================================
+           SOLUTION-ONLY elements
+           ===================================================== */
+
+        /* Beam: repo → tracker */
+        .beam-h {
+            position: absolute; height: 3px; border-radius: 2px;
+        }
+        .beam-r2t { left: 373px; top: 100px; width: 70px;  background: linear-gradient(90deg, #8b949e, #58a6ff); }
+        .beam-t2d { left: 593px; top: 100px; width: 157px; background: linear-gradient(90deg, #58a6ff, #3fb950); }
+
+        /* Tracker engine */
+        .tracker {
+            position: absolute; left: 443px; top: 36px;
+            width: 150px; height: 130px;
+            background: rgba(13,17,23,0.95); border: 2px solid #58a6ff; border-radius: 22px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+            z-index: 10;
+        }
+        .scene.solved .tracker { animation: eng-pulse 2.5s infinite ease-in-out; }
+        @keyframes eng-pulse {
+            0%,100% { box-shadow: 0 0 18px rgba(88,166,255,0.15); }
+            50%     { box-shadow: 0 0 50px rgba(88,166,255,0.45), inset 0 0 18px rgba(88,166,255,0.1); }
+        }
+        .t-ico  { font-size: 2.2rem; }
+        .t-name { font-weight: 900; font-size: 0.82rem; color: #58a6ff; text-align: center; line-height: 1.35; }
+        .t-sub  { font-family: 'Inter'; font-size: 0.65rem; color: #6e7681; text-align: center; }
+
+        .autosync-label {
+            position: absolute; left: 598px; top: 82px;
+            font-family: 'Inter'; font-size: 0.67rem; color: #6e7681; white-space: nowrap;
+        }
+
+        /* Tracker → Slack */
+        .beam-t2s {
+            position: absolute; left: 517px; top: 166px;
+            width: 3px; height: 19px;
+            background: linear-gradient(180deg, #58a6ff, rgba(88,166,255,0.2)); border-radius: 2px;
+        }
+        .slack-chip {
+            position: absolute; left: 443px; top: 188px;
+            width: 150px;
+            display: flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 7px 12px; border-radius: 30px;
+            background: rgba(255,255,255,0.06); border: 1.5px solid #484f58;
+            font-family: 'Inter'; font-size: 0.78rem; color: #e6edf3; font-weight: 600;
+        }
+
+        /* Doc → Agent beam */
+        .beam-d2a {
+            position: absolute; left: 853px; top: 182px;
+            width: 3px; height: 40px;
+            background: linear-gradient(180deg, rgba(63,185,80,0.5), #d2a8ff); border-radius: 2px;
+        }
+
+        /* AI Agent — Solution state */
+        .agent-solution { right: 0; top: 225px; }
+
+        /* =====================================================
+           ANIMATIONS
+           ===================================================== */
+        @keyframes fly-right { 0% { left: 0;   opacity: 1; } 100% { left: 100%;  opacity: 0; } }
+        @keyframes fly-down  { 0% { top: 0;    opacity: 1; } 100% { top: 100%;   opacity: 0; } }
+
+        /* =====================================================
+           NAV
+           ===================================================== */
+        .controls {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 12px; z-index: 100;
+        }
+        .btn {
+            background: rgba(255,255,255,0.07); border: 1px solid #30363d; color: #e6edf3;
+            padding: 9px 24px; border-radius: 30px; cursor: pointer;
+            font-family: 'Inter'; font-weight: 600; font-size: 0.95rem; transition: all 0.2s;
+        }
+        .btn:hover:not(:disabled) { background: #58a6ff; border-color: #58a6ff; }
+        .btn:disabled { opacity: 0.2; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="slide">
+    <h1 id="s-title">Source Code Thay Đổi, <span style="color:#f85149">Agent Liên Tục Mất Context</span></h1>
+    <p class="subtitle" id="s-sub">
+        VN Team và JP Team liên tục push commit, nhưng <strong style="color:#e6edf3">hai bên không biết đối ứng của nhau</strong>.
+        AI Agent muốn hiểu codebase phải base vào source code — tốn rất nhiều thời gian, vừa xong lại có commit mới.
+        Tài liệu thỉnh thoảng mới được cập nhật một lần.
+    </p>
+
+    <div class="scene" id="scene">
+
+        <!-- ── SHARED: Teams ─────────────────────── -->
+        <div class="team-node t-vn">🇻🇳 VN Team</div>
+        <div class="novis-sep">
+            <div class="novis-dash"></div>
+            <span class="novis-txt">👁 không biết nhau</span>
+            <div class="novis-dash"></div>
+        </div>
+        <div class="team-node t-jp">🇯🇵 JP Team</div>
+
+        <div style="position:absolute;left:150px;top:14px;font-family:'Inter';font-size:0.65rem;color:#6e7681;font-style:italic;">
+            commits liên tục →
+        </div>
+
+        <!-- Commit paths -->
+        <div class="cp cp-vn">
+            <div class="dot dot-vn" style="animation-delay:0s"></div>
+            <div class="dot dot-vn" style="animation-delay:0.42s"></div>
+        </div>
+        <div class="cp cp-jp">
+            <div class="dot dot-jp" style="animation-delay:0.2s"></div>
+            <div class="dot dot-jp" style="animation-delay:0.62s"></div>
+        </div>
+
+        <!-- ── SHARED: Repository ────────────────── -->
+        <div class="repo-node">
+            <span class="repo-ico">💻</span>
+            <span class="repo-lbl">Source Code</span>
+        </div>
+
+        <!-- ── SHARED: Doc card ──────────────────── -->
+        <div class="doc-card stale" id="scene-doc">
+            <div class="dc-head">
+                <span class="dc-ico">📄</span>
+                <span class="dc-ttl">Spec Document</span>
+            </div>
+            <div class="dc-tag" id="doc-tag">⚠ Lỗi thời</div>
+            <div class="dc-ts"  id="doc-ts">🕒 3 tháng trước</div>
+            <div class="dc-lines">
+                <div class="dc-line" style="width:75%"></div>
+                <div class="dc-line" style="width:50%"></div>
+                <div class="dc-line" style="width:65%"></div>
+            </div>
+        </div>
+
+        <!-- ══ PROBLEM-ONLY ════════════════════════ -->
+        <div class="broken-line show-problem">
+            <div class="dot dot-rare"></div>
+        </div>
+        <div class="broken-badge show-problem">thỉnh thoảng mới update</div>
+
+        <div class="repo-down-beam show-problem">
+            <div class="rdb-dot" style="animation-delay:0s"></div>
+            <div class="rdb-dot" style="animation-delay:0.6s"></div>
+        </div>
+        <div class="repo-down-label show-problem">base vào source code — rất chậm</div>
+
+        <div class="agent-box agent-problem show-problem">
+            <span class="a-ico">🤖</span>
+            <div>
+                <div class="a-name">AI Agent</div>
+                <div class="a-status"><span class="spin">⟳</span>&nbsp;Phải đọc toàn bộ source code</div>
+            </div>
+        </div>
+
+        <!-- ══ SOLUTION-ONLY ═══════════════════════ -->
+        <div class="beam-h beam-r2t show-solution">
+            <div class="dot" style="background:#58a6ff;box-shadow:0 0 6px #58a6ff;animation:fly-right 1s infinite linear;"></div>
+        </div>
+
+        <div class="tracker show-solution">
+            <span class="t-ico">🤖</span>
+            <span class="t-name">GitHub<br>Tracker</span>
+            <span class="t-sub">Tự động theo dõi</span>
+        </div>
+
+        <div class="beam-h beam-t2d show-solution">
+            <div class="dot" style="background:#3fb950;box-shadow:0 0 6px #3fb950;animation:fly-right 1s infinite linear 0.5s;"></div>
+        </div>
+        <div class="autosync-label show-solution">auto-sync →</div>
+
+        <div class="beam-t2s show-solution"></div>
+        <div class="slack-chip show-solution">💬 Slack Notify</div>
+
+        <div class="beam-d2a show-solution"></div>
+
+        <div class="agent-box agent-solution show-solution">
+            <span class="a-ico">🤖</span>
+            <div>
+                <div class="a-name">AI Agent</div>
+                <div class="a-ok">⚡ Lấy context từ text doc — nhanh hơn</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div class="controls">
+    <button class="btn" id="prevBtn" disabled>← Vấn Đề</button>
+    <button class="btn" id="nextBtn">Giải Pháp →</button>
+</div>
+
+<script>
+    const scene  = document.getElementById('scene');
+    const title  = document.getElementById('s-title');
+    const sub    = document.getElementById('s-sub');
+    const doc    = document.getElementById('scene-doc');
+    const docTag = document.getElementById('doc-tag');
+    const docTs  = document.getElementById('doc-ts');
+    const prev   = document.getElementById('prevBtn');
+    const next   = document.getElementById('nextBtn');
+
+    const PROBLEM = {
+        title: 'Source Code Thay Đổi, <span style="color:#f85149">Agent Liên Tục Mất Context</span>',
+        sub:   'VN Team và JP Team liên tục push commit, nhưng <strong style="color:#e6edf3">hai bên không biết đối ứng của nhau</strong>. AI Agent muốn hiểu codebase phải base vào source code — tốn rất nhiều thời gian, vừa xong lại có commit mới. Tài liệu thỉnh thoảng mới được cập nhật một lần.',
+        tag:   '⚠ Lỗi thời',
+        ts:    '🕒 3 tháng trước',
+    };
+    const SOLUTION = {
+        title: 'GitHub Tracker — <span style="color:#3fb950">Một Nguồn Context Luôn Mới</span>',
+        sub:   'GitHub Tracker tự động sinh ra một <strong style="color:#e6edf3">Context Document dạng text</strong> từ mọi thay đổi của repository. AI Agent lấy context trực tiếp từ document — không cần đọc source code, nhanh hơn và luôn chính xác.',
+        tag:   '✅ Context Document',
+        ts:    '⚡ Cập nhật: Vừa xong',
+    };
+
+    function applyState(s) {
+        title.innerHTML    = s.title;
+        sub.innerHTML      = s.sub;
+        docTag.textContent = s.tag;
+        docTs.textContent  = s.ts;
+    }
+
+    next.addEventListener('click', () => {
+        scene.classList.add('solved');
+        doc.classList.replace('stale', 'fresh');
+        applyState(SOLUTION);
+        next.disabled = true; prev.disabled = false;
+    });
+
+    prev.addEventListener('click', () => {
+        scene.classList.remove('solved');
+        doc.classList.replace('fresh', 'stale');
+        applyState(PROBLEM);
+        prev.disabled = true; next.disabled = false;
+    });
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' && !next.disabled) next.click();
+        if (e.key === 'ArrowLeft'  && !prev.disabled) prev.click();
+    });
+</script>
+</body>
+</html>

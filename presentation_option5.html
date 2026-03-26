@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - Storytelling</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;600;800;900&family=Lora:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Storytelling Cinematic Theme */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #050505;
+            color: #ffffff;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+        }
+
+        /* Ambient Background */
+        .ambient-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, rgba(30,30,40,0.4) 0%, #050505 100%);
+            z-index: 0;
+            transition: background 2s ease;
+        }
+        
+        .presentation-container { width: 100%; height: 100%; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;}
+
+        .slide {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; visibility: hidden;
+            transition: opacity 1.5s ease-in-out, visibility 1.5s;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 2rem;
+        }
+        .slide.active { opacity: 1; visibility: visible; }
+
+        /* Storytelling Typography */
+        .act-label { 
+            font-family: 'Lora', serif; font-style: italic; font-size: 1.2rem; color: #a0a0a0; 
+            margin-bottom: 2rem; letter-spacing: 2px;
+            opacity: 0; transform: translateY(-20px); transition: all 1s ease 0.5s;
+            background: rgba(255,255,255,0.05); padding: 5px 15px; border-radius: 20px;
+        }
+        .slide.active .act-label { opacity: 1; transform: translateY(0); }
+        
+        h1 { font-size: 4.5rem; font-weight: 800; text-align: center; line-height: 1.2; margin-bottom: 2rem; letter-spacing: -1px; }
+        p.story-text { 
+            font-family: 'Lora', serif; font-size: 1.6rem; color: #d0d0d0; text-align: center; 
+            max-width: 900px; font-weight: 400; line-height: 1.8;
+            opacity: 0; transition: opacity 1.5s ease 1s;
+        }
+        .slide.active .story-text { opacity: 1; }
+
+        /* Act 1: Normal World */
+        .peace-circle {
+            width: 15rem; height: 15rem; border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.1);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 6rem; margin-top: 3rem;
+            box-shadow: 0 0 50px rgba(255,255,255,0.05);
+            opacity: 0; transition: opacity 1.5s 1.5s;
+        }
+        #s-act1.active .peace-circle { opacity: 1; animation: breathe 4s infinite ease-in-out; }
+        @keyframes breathe { 0%, 100% { transform: scale(1); box-shadow: 0 0 50px rgba(255,255,255,0.05); } 50% { transform: scale(1.05); box-shadow: 0 0 80px rgba(255,255,255,0.1); } }
+
+        /* Act 2: Call to Adventure */
+        .split-world { display: flex; gap: 40px; margin-top: 4rem; }
+        .globe {
+            width: 120px; height: 120px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 4rem;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            opacity: 0; transform: scale(0.8); transition: all 1s ease;
+        }
+        #s-act2.active .globe:nth-child(1) { opacity: 1; transform: scale(1); transition-delay: 1.5s; box-shadow: 0 0 30px rgba(255,123,114,0.2); border-color: #ff7b72;}
+        #s-act2.active .globe:nth-child(2) { opacity: 1; transform: scale(1); transition-delay: 2s; box-shadow: 0 0 30px rgba(121,192,255,0.2); border-color: #79c0ff;}
+
+        /* Act 3: The Ordeal (Chaos) */
+        .chaos-storm { position: relative; width: 500px; height: 200px; display: flex; justify-content: center; align-items: center; margin-top: 4rem;}
+        .lightning { position: absolute; height: 2px; opacity: 0; box-shadow: 0 0 15px currentColor; }
+        #s-act3.active .l-1 { width: 100px; top: 20%; left: 10%; color: #3fb950; background: currentColor; animation: flash 2s infinite 0.1s; }
+        #s-act3.active .l-2 { width: 150px; bottom: 30%; right: 10%; color: #3fb950; background: currentColor; animation: flash 1.5s infinite 0.6s; }
+        #s-act3.active .l-3 { width: 80px; top: 50%; left: 40%; color: #58a6ff; background: currentColor; animation: flash 2.5s infinite 1.2s; }
+        @keyframes flash { 0%, 100% { opacity: 0; transform: translateX(0); } 10%, 90% { opacity: 1; } 50% { transform: translateX(50px); } }
+        
+        .lost-doc { font-size: 6rem; z-index: 10; opacity: 0; text-shadow: 0 0 30px rgba(63, 185, 80, 0.4); transition: opacity 1.5s 1.5s;}
+        #s-act3.active .lost-doc { opacity: 1; animation: float-chat 3s infinite ease-in-out; }
+        @keyframes float-chat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        /* Act 4: The Help (Magic Weapon) */
+        .magic-weapon {
+            margin-top: 4rem; position: relative;
+            width: 200px; height: 200px; display: flex; justify-content: center; align-items: center;
+        }
+        .ai-core {
+            font-size: 7rem; z-index: 2; text-shadow: 0 0 60px #58a6ff;
+            opacity: 0; transform: scale(0.5); transition: all 2s cubic-bezier(0.175, 0.885, 0.32, 1.275) 1.5s;
+        }
+        #s-act4.active .ai-core { opacity: 1; transform: scale(1); animation: floating 4s infinite ease-in-out 3.5s; }
+        .magic-ring {
+            position: absolute; width: 100%; height: 100%; border-radius: 50%;
+            border: 2px solid transparent; border-top-color: #58a6ff; border-bottom-color: #d2a8ff;
+            opacity: 0; transition: opacity 1s 2s;
+        }
+        #s-act4.active .magic-ring { opacity: 1; animation: spin 8s infinite linear; }
+        
+        @keyframes floating { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Act 5: Resolution (Victory) */
+        .victory-dashboard {
+            display: flex; gap: 40px; margin-top: 4rem; opacity: 0; transform: translateY(40px);
+            transition: all 1.5s cubic-bezier(0.165, 0.84, 0.44, 1) 1.5s;
+        }
+        #s-act5.active .victory-dashboard { opacity: 1; transform: translateY(0); }
+        .hero-card {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px; padding: 3rem; text-align: center; width: 400px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4); position: relative; overflow: hidden;
+        }
+        .hero-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px;
+        }
+        .card-dev::before { background: linear-gradient(90deg, #3fb950, #2ea043); }
+        .card-leader::before { background: linear-gradient(90deg, #58a6ff, #1f6feb); }
+        
+        .hero-icon { font-size: 5rem; margin-bottom: 1.5rem; }
+        .hero-title { font-size: 1.8rem; font-weight: 800; margin-bottom: 1.5rem; color: #fff; }
+        .hero-text { font-family: 'Lora'; color: #b0b0b0; line-height: 1.7; font-size: 1.1rem; }
+
+        /* Highlight Text */
+        strong { color: #fff; font-weight: 700; }
+        .accent-red { color: #ff7b72; text-shadow: 0 0 20px rgba(255,123,114,0.4); font-weight: 800;}
+        .accent-blue { color: #58a6ff; text-shadow: 0 0 20px rgba(88,166,255,0.4); font-weight: 800;}
+        .accent-green { color: #3fb950; text-shadow: 0 0 20px rgba(63,185,80,0.4); font-weight: 800;}
+
+        /* Controls */
+        .controls {
+            position: absolute; bottom: 40px; right: 40px;
+            display: flex; gap: 15px; z-index: 100; opacity: 0.2; transition: opacity 0.3s;
+        }
+        .controls:hover { opacity: 1; }
+        button {
+            background: transparent; border: 1px solid rgba(255,255,255,0.3); color: white;
+            padding: 10px; border-radius: 50%; cursor: pointer;
+            width: 50px; height: 50px; display: flex; justify-content: center; align-items: center;
+            transition: all 0.3s; font-size: 1.2rem;
+        }
+        button:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: #fff; }
+        button:disabled { opacity: 0.2; cursor: not-allowed; }
+        
+        .progress-dots { position: absolute; bottom: 55px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: all 0.5s; }
+        .dot.active { background: #fff; transform: scale(1.8); box-shadow: 0 0 12px rgba(255,255,255,0.6); }
+
+    </style>
+</head>
+<body>
+    
+    <div class="ambient-bg" id="bg-ambient"></div>
+
+    <div class="presentation-container">
+        
+        <!-- ACT 1: NORMAL WORLD / INITIAL PAIN -->
+        <div class="slide active" id="s-act1" data-bg="#050505">
+            <div class="act-label">CHƯƠNG I: CÂU CHUYỆN BẮT ĐẦU</div>
+            <h1>Bức Tranh <br><span class="accent-red">Dở Dang.</span></h1>
+            <p class="story-text">Khi sử dụng AI Agent để sync code hàng ngày, chúng tôi phải đối mặt với một sự lặp lại thủ công: <strong>Mỗi lần mở hội thoại mới, lại phải nhờ AI cày lại toàn bộ Source Code</strong> để nạp ngữ cảnh. Đó là nỗi đau đầu tiên tạo ra ứng dụng này.</p>
+            <div class="peace-circle">🤖</div>
+        </div>
+
+        <!-- ACT 2: CALL TO ADVENTURE / ESCALATION -->
+        <div class="slide" id="s-act2" data-bg="#0a0a15">
+            <div class="act-label">CHƯƠNG II: SỰ CỐ XUẤT HIỆN</div>
+            <h1>Bản Document <span class="accent-blue">Lỗi Thời.</span></h1>
+            <p class="story-text">Ý tưởng sơ khai là dùng AI tự động "chụp ảnh" code thành Document. Nhưng thực tế phũ phàng: <strong>Team Việt Nam và Nhật Bản (LY)</strong> code đan xen mỗi giờ. Document sinh ra buổi sáng, buổi chiều lập tức trở thành... đồ bỏ đi.</p>
+            <div class="split-world">
+                <div class="globe">🇻🇳</div>
+                <div class="globe">🇯🇵</div>
+            </div>
+        </div>
+
+        <!-- ACT 3: THE ORDEAL / FIRST SOLUTION -->
+        <div class="slide" id="s-act3" data-bg="#05150a">
+            <div class="act-label">CHƯƠNG III: BƯỚC NGOẶT (SLACK WEBHOOK)</div>
+            <h1>Tiếng Nói Lúc <br><span class="accent-green">Nửa Đêm.</span></h1>
+            <p class="story-text">Vì JP và VN không đồng bộ được những gì nhau làm, chúng tôi giải quyết bài toán giao tiếp: Cứ mỗi Commit lên nhánh chính -> <strong>Chạy GitHub CLI lấy Code Change -> Kết hợp Document -> Dịch sang Business -> Gửi thẳng lên Slack</strong>.</p>
+            <div class="chaos-storm">
+                <div class="lightning l-1"></div>
+                <div class="lost-doc">💬</div>
+                <div class="lightning l-2"></div>
+                <div class="lightning l-3"></div>
+            </div>
+        </div>
+
+        <!-- ACT 4: THE HELP / AHA MOMENT -->
+        <div class="slide" id="s-act4" data-bg="#0a0515">
+            <div class="act-label">CHƯƠNG IV: TIA SÁNG (THE AHA MOMENT)</div>
+            <h1>Tóm Tắt PR Cuối Cùng <br><span class="accent-blue">Để Làm Gì?</span></h1>
+            <p class="story-text">Nhìn vào đống dữ liệu PR trên Slack, chúng tôi tự hỏi giá trị đỉnh cao của nó là gì? Điện xẹt trong đầu: <strong>Document dự án + Code Change PR + Yêu cầu Requirement mới.</strong> Nhét cả 3 vào AI, chúng ta có thể đánh giá tự động chất lượng công việc!</p>
+            <div class="magic-weapon">
+                <div class="magic-ring"></div>
+                <div class="ai-core">🧠</div>
+            </div>
+        </div>
+
+        <!-- ACT 5: THE RESOLUTION / VISON -->
+        <div class="slide" id="s-act5" data-bg="#050505">
+            <div class="act-label">CHƯƠNG V: CHÂN TRỜI MỚI</div>
+            <h1>Hệ Sinh Thái <br><span class="accent-green">Chất Lượng.</span></h1>
+            <p class="story-text" style="max-width: 1000px; margin-bottom: 2rem;">Và thế giới trở nên tốt đẹp hơn khi công nghệ phục vụ con người một cách đúng nghĩa.</p>
+            
+            <div class="victory-dashboard">
+                <div class="hero-card card-dev">
+                    <div class="hero-icon">🛡️</div>
+                    <div class="hero-title">Với Developers</div>
+                    <div class="hero-text">Tự tin xác minh trước khi Merge. Tự động kiểm tra xem những dòng code vừa gõ có thực sự bám sát Requirement khách hàng hay không. Không còn phớt lờ Spec.</div>
+                </div>
+                <div class="hero-card card-leader">
+                    <div class="hero-icon">👑</div>
+                    <div class="hero-title">Với Leaders</div>
+                    <div class="hero-text">Nắm bắt chính xác tiến độ hoàn thành các tính năng chéo giữa hai team quốc gia. Nhìn rõ mức độ và chất lượng rủi ro mà không tốn công hỏi cặn kẽ.</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="progress-dots" id="dotsContainer"></div>
+
+    <div class="controls">
+        <button id="prevBtn" disabled>❮</button>
+        <button id="nextBtn">❯</button>
+    </div>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const bgAmbient = document.getElementById('bg-ambient');
+        const dotsContainer = document.getElementById('dotsContainer');
+        let currentSlide = 0;
+
+        // Initialize dots
+        slides.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = 'dot' + (i === 0 ? ' active' : '');
+            dotsContainer.appendChild(dot);
+        });
+        const dots = document.querySelectorAll('.dot');
+
+        function updateSlides() {
+            slides.forEach((slide, index) => {
+                if (index === currentSlide) {
+                    slide.classList.add('active');
+                    const bgColor = slide.getAttribute('data-bg');
+                    bgAmbient.style.background = `radial-gradient(circle at center, rgba(30,30,40,0.4) 0%, ${bgColor} 100%)`;
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+
+            dots.forEach((dot, index) => {
+                dot.classList.toggle('active', index === currentSlide);
+            });
+            
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === slides.length - 1;
+        }
+
+        prevBtn.addEventListener('click', () => {
+            if (currentSlide > 0) { currentSlide--; updateSlides(); }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentSlide < slides.length - 1) { currentSlide++; updateSlides(); }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                if (currentSlide < slides.length - 1) { currentSlide++; updateSlides(); }
+            } else if (e.key === 'ArrowLeft') {
+                if (currentSlide > 0) { currentSlide--; updateSlides(); }
+            }
+        });
+    </script>
+</body>
+</html>

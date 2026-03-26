@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - AI Sync Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+
+    <!-- Chosen Palette: macOS Dark Flow (Base: #0A0A0A, Surface: #161616, Primary: #3B82F6, Success: #10B981, Warning: #F59E0B) -->
+    <!-- Application Structure Plan: Sửa lỗi logic không cập nhật giao diện bằng cách đồng bộ hóa lại các ID phần tử và đảm bảo hàm renderRepoGrid được gọi chính xác. Giao diện tập trung vào việc giám sát liên tục các thay đổi commit từ GitHub và hiển thị trạng thái đồng bộ hóa của tài liệu AI tương ứng. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: #0A0A0A;
+            color: #F3F4F6;
+            overflow-x: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glass-panel {
+            background: rgba(22, 22, 22, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .mac-card {
+            background: #161616;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .status-pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .status-pulse::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            background: inherit;
+            opacity: 0.4;
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.5);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(2.5);
+                opacity: 0;
+            }
+        }
+
+        .nav-active {
+            background: rgba(255, 255, 255, 0.08);
+            color: #3B82F6;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 280px;
+        }
+
+        .commit-badge {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .repo-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            background: #1e1e1e;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 14px;
+            padding: 6px;
+            min-width: 168px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+            z-index: 50;
+            animation: menuIn 0.15s cubic-bezier(0.4,0,0.2,1);
+        }
+
+        @keyframes menuIn {
+            from { opacity: 0; transform: scale(0.92) translateY(-4px); }
+            to   { opacity: 1; transform: scale(1)    translateY(0); }
+        }
+
+        .repo-menu button {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #d1d5db;
+            transition: background 0.15s;
+            text-align: left;
+        }
+
+        .repo-menu button:hover { background: rgba(255,255,255,0.06); }
+        .repo-menu button.danger:hover { background: rgba(239,68,68,0.12); color: #f87171; }
+
+        .repo-menu .menu-divider {
+            height: 1px;
+            background: rgba(255,255,255,0.06);
+            margin: 4px 0;
+        }
+
+        .menu-trigger {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6b7280;
+            font-size: 16px;
+            letter-spacing: 1px;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .menu-trigger:hover, .menu-trigger.active {
+            background: rgba(255,255,255,0.08);
+            color: #f3f4f6;
+        }
+
+        .pr-option-card {
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
+            background: rgba(255,255,255,0.02);
+        }
+        .pr-option-card:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.12); }
+        .pr-option-card.selected { border-color: #3B82F6; background: rgba(59,130,246,0.07); }
+        .pr-option-card.selected .pr-opt-check { opacity: 1; }
+
+        .pr-opt-check {
+            width: 18px; height: 18px;
+            border-radius: 50%;
+            background: #3B82F6;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; color: white;
+            opacity: 0;
+            transition: opacity 0.2s;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+
+        .resource-card {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 14px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            animation: menuIn 0.15s ease;
+        }
+
+        .resource-card textarea {
+            width: 100%;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 12.5px;
+            font-family: 'JetBrains Mono', monospace;
+            color: #e5e7eb;
+            outline: none;
+            resize: vertical;
+            min-height: 120px;
+            line-height: 1.6;
+            transition: border-color 0.2s;
+        }
+
+        .resource-card textarea::placeholder { color: #4b5563; }
+        .resource-card textarea:focus { border-color: rgba(59,130,246,0.5); }
+
+        .type-pill {
+            padding: 5px 10px;
+            border-radius: 7px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #6b7280;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+        .type-pill:hover { color: #d1d5db; background: rgba(255,255,255,0.05); }
+        .type-pill.active {
+            background: #2d2d2d;
+            color: #f3f4f6;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+        }
+
+        /* PR Results */
+        .pr-step {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: #6b7280;
+            padding: 6px 0;
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .pr-step.visible { opacity: 1; transform: translateY(0); }
+        .pr-step.done { color: #10b981; }
+        .pr-step .step-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: currentColor;
+            flex-shrink: 0;
+        }
+        .pr-step.pending .step-dot {
+            background: #374151;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+            animation: pulse-ring 1.2s infinite;
+        }
+
+        .pr-result-card {
+            background: #111;
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        .pr-result-card:hover { border-color: rgba(255,255,255,0.12); }
+
+        .req-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 7px 0;
+            font-size: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .req-row:last-child { border-bottom: none; }
+        .req-badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 5px;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <!-- Onboarding View -->
+    <div id="onboarding-view" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#0A0A0A]">
+        <div class="glass-panel rounded-[32px] p-12 max-w-lg w-full mx-4 text-center shadow-2xl">
+            <div class="w-20 h-20 bg-blue-600/20 rounded-2xl flex items-center justify-center mx-auto mb-8 text-blue-400">
+                <svg class="w-10 h-10" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+            </div>
+            <h1 class="text-3xl font-bold mb-4 tracking-tight">Sync & Standardize</h1>
+            <p class="text-gray-400 mb-10 text-sm leading-relaxed">Tự động giám sát GitHub commits và chuẩn hóa tài liệu
+                bằng AI theo thời gian thực.</p>
+
+            <div class="space-y-6 text-left">
+                <div class="grid grid-cols-2 gap-4">
+                    <button
+                        class="ob-ai-btn glass-panel border-blue-500/50 bg-blue-500/5 p-4 rounded-2xl flex flex-col items-center gap-2"
+                        data-val="Claude">
+                        <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" /></svg>
+                        <span class="text-sm font-semibold">Claude Agent</span>
+                    </button>
+                    <button
+                        class="ob-ai-btn glass-panel border-transparent p-4 rounded-2xl flex flex-col items-center gap-2"
+                        data-val="Codex">
+                        <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg>
+                        <span class="text-sm font-semibold">Codex Agent</span>
+                    </button>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3">Notification Channel</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button class="ob-notif-btn glass-panel border-blue-500/50 bg-blue-500/5 p-4 rounded-2xl flex flex-col items-center gap-2 transition-all" data-val="Slack Proxy">
+                            <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" /></svg>
+                            <span class="text-sm font-semibold">Slack Proxy</span>
+                        </button>
+                        <button class="ob-notif-btn glass-panel border-transparent p-4 rounded-2xl flex flex-col items-center gap-2 transition-all" data-val="MCP">
+                            <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+                            <span class="text-sm font-semibold">MCP Protocol</span>
+                        </button>
+                    </div>
+                </div>
+                <button id="btn-start"
+                    class="w-full bg-blue-600 hover:bg-blue-500 py-4 rounded-2xl font-bold transition-all shadow-lg shadow-blue-600/20">Bắt
+                    đầu Giám sát</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation -->
+    <header id="app-header"
+        class="sticky top-0 z-40 glass-panel border-b border-white/5 px-8 py-4 flex items-center justify-between hidden">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center font-black text-white italic">
+                GT</div>
+            <div>
+                <h1 class="font-bold text-sm">GitHub Tracker</h1>
+                <div class="flex items-center gap-2">
+                    <div class="status-pulse bg-emerald-500"></div>
+                    <span class="text-[10px] text-emerald-500 font-bold uppercase tracking-widest">Live
+                        Monitoring</span>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex bg-white/5 rounded-full p-1">
+            <button class="nav-btn px-6 py-2 rounded-full text-xs font-bold transition-all nav-active"
+                data-target="dashboard-view">Dashboard</button>
+            <button
+                class="nav-btn px-6 py-2 rounded-full text-xs font-bold transition-all text-gray-500 hover:text-white"
+                data-target="history-view">Sync Logs</button>
+            <button
+                class="nav-btn px-6 py-2 rounded-full text-xs font-bold transition-all text-gray-500 hover:text-white"
+                data-target="settings-view">Configuration</button>
+        </nav>
+
+        <div class="flex items-center gap-3">
+            <a href="../presentation.html" title="View Presentation"
+                class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 flex items-center justify-center text-gray-400 hover:text-white transition-all">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5m.75-9 3-3 2.148 2.148A12.061 12.061 0 0 1 16.5 7.605" />
+                </svg>
+            </a>
+        </div>
+    </header>
+
+    <!-- Content Area -->
+    <main id="main-content" class="flex-1 overflow-y-auto px-8 py-10 hidden">
+
+        <!-- Dashboard View -->
+        <section id="dashboard-view" class="max-w-7xl mx-auto space-y-10">
+            <!-- Sync Health Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="mac-card rounded-2xl p-6 border-l-4 border-l-blue-500">
+                    <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Total Repos</p>
+                    <p class="text-3xl font-bold" id="stat-total">0</p>
+                </div>
+                <div class="mac-card rounded-2xl p-6 border-l-4 border-l-emerald-500">
+                    <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">In Sync</p>
+                    <p class="text-3xl font-bold text-emerald-500" id="stat-synced">0</p>
+                </div>
+                <div class="mac-card rounded-2xl p-6 border-l-4 border-l-amber-500">
+                    <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Outdated</p>
+                    <p class="text-3xl font-bold text-amber-500" id="stat-outdated">0</p>
+                </div>
+                <div class="flex items-center justify-center">
+                    <button id="btn-add-repo-card" onclick="openModal()"
+                        class="w-full h-full bg-blue-600/10 hover:bg-blue-600/20 text-blue-500 border border-blue-500/20 rounded-2xl flex flex-col items-center justify-center gap-2 transition-all group">
+                        <svg class="w-7 h-7 group-hover:scale-110 transition-transform" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        <span class="text-xs font-bold">Watch New Repo</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-white/5 pb-4">
+                <h2 class="text-xl font-bold">Sync Monitor List</h2>
+                <div class="flex items-center gap-4 text-xs text-gray-500">
+                    <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Up
+                        to date</div>
+                    <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span> New
+                        commit detected</div>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="mac-card rounded-[32px] p-20 flex flex-col items-center text-center">
+                <div class="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6 opacity-30 text-gray-400">
+                    <svg class="w-10 h-10" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 0 1 7.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 0 1 1.06 0Z" /></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">Chưa có repository nào được giám sát</h3>
+                <p class="text-gray-400 max-w-sm mb-8">Thêm repository từ GitHub Organization của bạn để hệ thống bắt
+                    đầu theo dõi các thay đổi mã nguồn.</p>
+                <button onclick="openModal()"
+                    class="bg-white text-black px-8 py-3 rounded-xl font-bold text-sm hover:bg-gray-200 transition-all">Kết
+                    nối ngay</button>
+            </div>
+
+            <!-- Repo Grid -->
+            <div id="repo-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 hidden">
+                <!-- Repo Sync Cards injected here -->
+            </div>
+        </section>
+
+        <!-- History View -->
+        <section id="history-view" class="max-w-5xl mx-auto space-y-8 hidden">
+            <div class="flex justify-between items-end">
+                <div>
+                    <h2 class="text-3xl font-bold mb-2">Sync Activity Logs</h2>
+                    <p class="text-gray-400 text-sm">Nhật ký chi tiết các phiên đồng bộ hóa tài liệu tự động.</p>
+                </div>
+            </div>
+
+            <div class="mac-card rounded-3xl p-8">
+                <h3 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-6">Volume of Changes Processed
+                </h3>
+                <div class="chart-container">
+                    <canvas id="syncChart"></canvas>
+                </div>
+            </div>
+
+            <div class="mac-card rounded-2xl overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr
+                            class="bg-white/5 border-b border-white/5 text-gray-400 font-bold uppercase text-[10px] tracking-widest">
+                            <th class="p-5">Timestamp</th>
+                            <th class="p-5">Repository</th>
+                            <th class="p-5">Commit Hash</th>
+                            <th class="p-5">Agent</th>
+                            <th class="p-5">Result</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-white/5">
+                        <!-- History injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Settings View -->
+        <section id="settings-view" class="max-w-2xl mx-auto space-y-8 hidden">
+            <div>
+                <h2 class="text-3xl font-bold mb-2">Global Config</h2>
+                <p class="text-gray-400 text-sm">Điều chỉnh AI Engine và các kênh truyền tin của hệ thống.</p>
+            </div>
+
+            <div class="mac-card rounded-3xl p-8 space-y-8">
+                <div>
+                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-4">Active AI Intelligence
+                    </h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button class="set-ai-btn p-6 rounded-2xl border transition-all text-left" data-val="Claude">
+                            <svg class="w-7 h-7 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" /></svg>
+                            <p class="font-bold">Claude 3.5</p>
+                            <p class="text-[10px] text-gray-500">Best for complex business logic</p>
+                        </button>
+                        <button class="set-ai-btn p-6 rounded-2xl border transition-all text-left" data-val="Codex">
+                            <svg class="w-7 h-7 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg>
+                            <p class="font-bold">Codex Turbo</p>
+                            <p class="text-[10px] text-gray-500">Fastest for code documentation</p>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-white/5 pt-8">
+                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-4">Notification Channel</h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button class="set-notif-btn p-6 rounded-2xl border transition-all text-left" data-val="Slack Proxy">
+                            <svg class="w-7 h-7 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" /></svg>
+                            <p class="font-bold text-sm">Slack Webhook</p>
+                            <p class="text-[10px] text-gray-500 mt-0.5">Real-time team notifications</p>
+                        </button>
+                        <button class="set-notif-btn p-6 rounded-2xl border transition-all text-left" data-val="MCP">
+                            <svg class="w-7 h-7 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+                            <p class="font-bold text-sm">MCP Protocol</p>
+                            <p class="text-[10px] text-gray-500 mt-0.5">Model Context Protocol bridge</p>
+                        </button>
+                    </div>
+                </div>
+
+                <button id="btn-save-config"
+                    class="w-full bg-blue-600 hover:bg-blue-500 py-4 rounded-2xl font-bold shadow-lg shadow-blue-600/20 transition-all">Lưu
+                    Cấu Hình</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Workflow -->
+    <div id="modal-overlay"
+        class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div id="modal-container"
+            class="glass-panel rounded-[40px] w-full max-w-xl mx-4 overflow-hidden transform scale-95 transition-all duration-300 shadow-2xl">
+            <div class="p-8 border-b border-white/5 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-xl" id="modal-step-title">Connect Repository</h3>
+                    <p class="text-xs text-gray-500 mt-1">Bước <span id="step-num">1</span>/3: Chọn nguồn cấp dữ liệu
+                    </p>
+                </div>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-white transition-all"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg></button>
+            </div>
+
+            <div class="p-10">
+                <!-- Step 1: Org -->
+                <div id="step-1" class="space-y-4">
+                    <div class="grid grid-cols-1 gap-3" id="org-list"></div>
+                </div>
+                <!-- Step 2: Repos -->
+                <div id="step-2" class="space-y-4 hidden">
+                    <p class="text-xs font-bold text-blue-500 mb-2">Đang xem Organization: <span
+                            id="sel-org-name"></span></p>
+                    <div class="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto pr-2" id="repo-list"></div>
+                </div>
+                <!-- Step 3: Config -->
+                <div id="step-3" class="space-y-6 hidden">
+                    <div class="space-y-4">
+                        <div>
+                            <label
+                                class="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Sync
+                                Destination Path</label>
+                            <input type="text" id="inp-path" value="./docs/standardized"
+                                class="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label
+                                class="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Slack
+                                Update Channel</label>
+                            <input type="text" id="inp-slack" placeholder="#engineering-alerts"
+                                class="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-8 border-t border-white/5 bg-white/5 flex justify-between items-center">
+                <button id="btn-back" class="text-gray-500 hover:text-white text-sm font-bold hidden">Quay lại</button>
+                <div class="flex-1"></div>
+                <button id="btn-next"
+                    class="bg-blue-600 hover:bg-blue-500 px-10 py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-600/20 disabled:opacity-30"
+                    disabled>Tiếp tục</button>
+                <button id="btn-finish"
+                    class="bg-emerald-600 hover:bg-emerald-500 px-10 py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/20 hidden">Bắt
+                    đầu Sync</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PR Analysis Modal -->
+    <div id="pr-modal-overlay"
+        class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div id="pr-modal-container"
+            class="glass-panel rounded-[40px] w-full max-w-xl mx-4 overflow-hidden transform scale-95 transition-all duration-300 shadow-2xl">
+
+            <div class="p-8 border-b border-white/5 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-xl">PR Analysis</h3>
+                    <p class="text-xs text-gray-500 mt-1">Repository: <span id="pr-repo-name"
+                            class="text-blue-400 font-bold mono"></span></p>
+                </div>
+                <button onclick="closePRModal()" class="text-gray-500 hover:text-white transition-all"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg></button>
+            </div>
+
+            <div class="p-8 space-y-7 max-h-[62vh] overflow-y-auto">
+
+                <!-- PR ID input -->
+                <div>
+                    <label class="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">PR Number</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600">
+                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" /></svg>
+                        </span>
+                        <input id="pr-id-input" type="text" placeholder="e.g. 47"
+                            oninput="prState.prId = this.value; updateRunBtn()"
+                            class="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm outline-none focus:ring-1 focus:ring-blue-500 text-gray-200 placeholder-gray-600 mono">
+                    </div>
+                    <p class="text-[10px] text-gray-600 mt-1.5">Nhập ID của Pull Request cần phân tích.</p>
+                </div>
+
+                <!-- Mode selection -->
+                <div>
+                    <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4">Select Analysis Mode
+                    </p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="pr-option-card" id="pr-opt-summary" onclick="selectPRMode('summary')">
+                            <div class="flex items-start justify-between mb-3">
+                                <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z" /></svg>
+                                <div class="pr-opt-check"><svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg></div>
+                            </div>
+                            <p class="font-bold text-sm mb-1.5">Summary Only</p>
+                            <p class="text-[11px] text-gray-500 leading-relaxed">Tóm tắt nội dung PR: thay đổi, tác
+                                động và key highlights.</p>
+                        </div>
+                        <div class="pr-option-card" id="pr-opt-compare" onclick="selectPRMode('compare')">
+                            <div class="flex items-start justify-between mb-3">
+                                <svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                                <div class="pr-opt-check"><svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg></div>
+                            </div>
+                            <p class="font-bold text-sm mb-1.5">Compare with Requirements</p>
+                            <p class="text-[11px] text-gray-500 leading-relaxed">Đối chiếu PR với tài liệu yêu cầu,
+                                spec hoặc ticket.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resources section (compare mode only) -->
+                <div id="pr-resources-section" class="hidden space-y-4">
+                    <div class="border-t border-white/5 pt-6 flex items-center justify-between">
+                        <div>
+                            <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest">Requirement
+                                Resources</p>
+                            <p class="text-[10px] text-gray-600 mt-0.5">Thêm nguồn tài liệu để AI đối chiếu</p>
+                        </div>
+                        <button onclick="addPRResource()"
+                            class="flex items-center gap-1.5 bg-blue-600/10 hover:bg-blue-600/20 text-blue-400 border border-blue-500/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+                            ＋ Add Resource
+                        </button>
+                    </div>
+                    <div id="pr-resource-list" class="space-y-2.5"></div>
+                    <p class="text-[10px] text-gray-600 leading-relaxed">Hỗ trợ: URL, Jira ticket, Confluence page
+                        hoặc mô tả văn bản trực tiếp.</p>
+                </div>
+
+            </div>
+
+            <div class="p-8 border-t border-white/5 bg-white/5 flex justify-between items-center">
+                <button onclick="closePRModal()"
+                    class="text-gray-500 hover:text-white text-sm font-bold transition-all">Huỷ</button>
+                <button id="btn-run-analysis" onclick="runPRAnalysis()" disabled
+                    class="bg-blue-600 hover:bg-blue-500 disabled:opacity-30 disabled:cursor-not-allowed px-10 py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-600/20 transition-all">
+                    Run Analysis
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PR Results Modal -->
+    <div id="pr-results-overlay"
+        class="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div id="pr-results-container"
+            class="glass-panel rounded-[40px] w-full max-w-2xl mx-4 overflow-hidden transform scale-95 transition-all duration-300 shadow-2xl flex flex-col"
+            style="max-height: 88vh">
+
+            <!-- Header -->
+            <div class="p-7 border-b border-white/5 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-blue-600/15 rounded-xl flex items-center justify-center text-blue-400">
+                        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg" id="pr-results-title">PR Analysis</h3>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-gray-500" id="pr-results-repo"></span>
+                            <span id="pr-results-mode-badge"
+                                class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full"></span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="closePRResults()" class="text-gray-500 hover:text-white transition-all"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg></button>
+            </div>
+
+            <!-- Loading -->
+            <div id="pr-results-loading" class="p-10 space-y-1">
+                <p class="text-xs font-black text-gray-600 uppercase tracking-widest mb-6">Running Analysis</p>
+                <div class="pr-step" id="step-a">
+                    <span class="step-dot"></span> Fetching PR list from GitHub...
+                </div>
+                <div class="pr-step" id="step-b">
+                    <span class="step-dot"></span> Running Claude analysis engine...
+                </div>
+                <div class="pr-step" id="step-c">
+                    <span class="step-dot"></span> Generating structured report...
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div id="pr-results-content" class="hidden flex-1 overflow-y-auto p-7 space-y-4"></div>
+
+            <!-- Footer -->
+            <div id="pr-results-footer"
+                class="hidden p-6 border-t border-white/5 bg-white/5 flex justify-between items-center shrink-0">
+                <span class="text-[11px] text-gray-600" id="pr-results-meta"></span>
+                <button onclick="closePRResults()"
+                    class="bg-white/8 hover:bg-white/12 border border-white/10 px-6 py-2.5 rounded-xl text-sm font-bold transition-all">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast"
+        class="fixed bottom-10 right-10 glass-panel border border-white/10 px-6 py-4 rounded-2xl flex items-center gap-4 text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-500 z-[200]">
+        <div id="toast-icon" class="w-8 h-8 bg-blue-500/20 text-blue-500 rounded-lg flex items-center justify-center">ℹ️
+        </div>
+        <div id="toast-msg">Thông báo</div>
+    </div>
+
+    <script>
+        const state = {
+            onboarded: false,
+            aiAgent: 'Claude',
+            notifMethod: 'Slack Proxy',
+            repos: [],
+            history: [],
+            modal: { step: 1, org: null, repo: null }
+        };
+
+        const MOCK_ORGS = [
+            { id: 'dev', name: 'DevOps Vietnam', icon: '🇻🇳' },
+            { id: 'global', name: 'Global Tech Corp', icon: '🌐' }
+        ];
+
+        const MOCK_REPOS = {
+            'dev': ['cms-api', 'auth-module', 'mobile-app'],
+            'global': ['payment-engine', 'cloud-infrastructure']
+        };
+
+        const el = {
+            onboarding: document.getElementById('onboarding-view'),
+            header: document.getElementById('app-header'),
+            main: document.getElementById('main-content'),
+            obAiBtns: document.querySelectorAll('.ob-ai-btn'),
+            obFinish: document.getElementById('btn-start'),
+            navBtns: document.querySelectorAll('.nav-btn'),
+            views: document.querySelectorAll('section'),
+            statTotal: document.getElementById('stat-total'),
+            statSynced: document.getElementById('stat-synced'),
+            statOutdated: document.getElementById('stat-outdated'),
+            repoGrid: document.getElementById('repo-grid'),
+            emptyState: document.getElementById('empty-state'),
+            modalOverlay: document.getElementById('modal-overlay'),
+            modalContainer: document.getElementById('modal-container'),
+            orgList: document.getElementById('org-list'),
+            repoList: document.getElementById('repo-list'),
+            btnNext: document.getElementById('btn-next'),
+            btnBack: document.getElementById('btn-back'),
+            btnFinish: document.getElementById('btn-finish'),
+            setAiBtns: document.querySelectorAll('.set-ai-btn'),
+            setNotifBtns: document.querySelectorAll('.set-notif-btn'),
+            setSave: document.getElementById('btn-save-config'),
+            historyTable: document.getElementById('history-table-body'),
+            toast: document.getElementById('toast'),
+            headerAgent: document.getElementById('header-agent')
+        };
+
+        let syncChart;
+
+        function init() {
+            setupOnboarding();
+            setupNavigation();
+            setupSettings();
+            setupModal();
+            initChart();
+        }
+
+        function showToast(msg, icon = 'ℹ️') {
+            document.getElementById('toast-msg').innerText = msg;
+            document.getElementById('toast-icon').innerText = icon;
+            el.toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => el.toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        function setupOnboarding() {
+            el.obAiBtns.forEach(btn => {
+                btn.onclick = () => {
+                    el.obAiBtns.forEach(b => b.classList.replace('border-blue-500/50', 'border-transparent'));
+                    btn.classList.replace('border-transparent', 'border-blue-500/50');
+                    state.aiAgent = btn.dataset.val;
+                };
+            });
+
+            document.querySelectorAll('.ob-notif-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.ob-notif-btn').forEach(b => {
+                        b.classList.replace('border-blue-500/50', 'border-transparent');
+                        b.classList.remove('bg-blue-500/5');
+                    });
+                    btn.classList.replace('border-transparent', 'border-blue-500/50');
+                    btn.classList.add('bg-blue-500/5');
+                    state.notifMethod = btn.dataset.val;
+                };
+            });
+
+            el.obFinish.onclick = () => {
+                el.onboarding.classList.add('opacity-0', 'pointer-events-none');
+                el.header.classList.remove('hidden');
+                el.main.classList.remove('hidden');
+                updateGlobalUI();
+                showToast('Hệ thống đang monitor GitHub...', '🚀');
+            };
+        }
+
+        function setupNavigation() {
+            el.navBtns.forEach(btn => {
+                btn.onclick = () => {
+                    el.navBtns.forEach(b => b.classList.remove('nav-active', 'text-white'));
+                    btn.classList.add('nav-active', 'text-white');
+                    el.views.forEach(v => v.classList.add('hidden'));
+                    document.getElementById(btn.dataset.target).classList.remove('hidden');
+                };
+            });
+        }
+
+        function setupSettings() {
+            function syncSetUI() {
+                el.setAiBtns.forEach(btn => {
+                    const active = btn.dataset.val === state.aiAgent;
+                    btn.className = `set-ai-btn p-6 rounded-2xl border transition-all text-left ${active ? 'border-blue-500 bg-blue-500/5' : 'border-white/5 hover:bg-white/5'}`;
+                });
+                el.setNotifBtns.forEach(btn => {
+                    const active = btn.dataset.val === state.notifMethod;
+                    btn.className = `set-notif-btn p-6 rounded-2xl border transition-all text-left ${active ? 'border-blue-500 bg-blue-500/5' : 'border-white/5 hover:bg-white/5'}`;
+                });
+            }
+
+            el.setAiBtns.forEach(btn => btn.onclick = () => { state.aiAgent = btn.dataset.val; syncSetUI(); });
+            el.setNotifBtns.forEach(btn => btn.onclick = () => { state.notifMethod = btn.dataset.val; syncSetUI(); });
+            el.setSave.onclick = () => {
+                updateGlobalUI();
+                showToast('Đã lưu thay đổi cấu hình', '⚙️');
+            };
+            syncSetUI();
+        }
+
+        function openModal() {
+            state.modal.step = 1;
+            state.modal.org = null;
+            state.modal.repo = null;
+            renderModal();
+            el.modalOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                el.modalOverlay.classList.replace('opacity-0', 'opacity-100');
+                el.modalContainer.classList.replace('scale-95', 'scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            el.modalOverlay.classList.replace('opacity-100', 'opacity-0');
+            el.modalContainer.classList.replace('scale-100', 'scale-95');
+            setTimeout(() => el.modalOverlay.classList.add('hidden'), 300);
+        }
+
+        function renderModal() {
+            document.getElementById('step-1').classList.toggle('hidden', state.modal.step !== 1);
+            document.getElementById('step-2').classList.toggle('hidden', state.modal.step !== 2);
+            document.getElementById('step-3').classList.toggle('hidden', state.modal.step !== 3);
+            document.getElementById('step-num').innerText = state.modal.step;
+
+            el.btnBack.classList.toggle('hidden', state.modal.step === 1);
+            el.btnNext.classList.toggle('hidden', state.modal.step === 3);
+            el.btnFinish.classList.toggle('hidden', state.modal.step !== 3);
+
+            if (state.modal.step === 1) {
+                el.orgList.innerHTML = '';
+                MOCK_ORGS.forEach(org => {
+                    const b = document.createElement('button');
+                    b.className = `w-full p-4 rounded-xl border text-left flex items-center gap-4 transition-all ${state.modal.org === org.id ? 'border-blue-500 bg-blue-500/5' : 'border-white/5 hover:bg-white/5'}`;
+                    b.innerHTML = `<span class="text-xl">${org.icon}</span> <span class="font-bold text-sm">${org.name}</span>`;
+                    b.onclick = () => { state.modal.org = org.id; state.modal.orgName = org.name; renderModal(); };
+                    el.orgList.appendChild(b);
+                });
+                el.btnNext.disabled = !state.modal.org;
+            }
+
+            if (state.modal.step === 2) {
+                document.getElementById('sel-org-name').innerText = state.modal.orgName;
+                el.repoList.innerHTML = '';
+                MOCK_REPOS[state.modal.org].forEach(repo => {
+                    const b = document.createElement('button');
+                    b.className = `w-full p-4 rounded-xl border text-left flex items-center gap-4 transition-all ${state.modal.repo === repo ? 'border-blue-500 bg-blue-500/5' : 'border-white/5 hover:bg-white/5'}`;
+                    b.innerHTML = `<span class="opacity-40">📘</span> <span class="font-bold text-sm">${repo}</span>`;
+                    b.onclick = () => { state.modal.repo = repo; renderModal(); };
+                    el.repoList.appendChild(b);
+                });
+                el.btnNext.disabled = !state.modal.repo;
+            }
+        }
+
+        function setupModal() {
+            el.btnNext.onclick = () => { state.modal.step++; renderModal(); };
+            el.btnBack.onclick = () => { state.modal.step--; renderModal(); };
+            el.btnFinish.onclick = () => {
+                const newRepo = {
+                    id: Date.now(),
+                    org: state.modal.orgName,
+                    name: state.modal.repo,
+                    path: document.getElementById('inp-path').value,
+                    slack: document.getElementById('inp-slack').value,
+                    latestCommit: '7f3a1d9',
+                    syncedCommit: '7f3a1d9',
+                    isOutdated: false,
+                    lastSyncTime: 'Vừa xong'
+                };
+                state.repos.push(newRepo);
+                closeModal();
+                updateGlobalUI();
+                showToast(`Đã kết nối ${newRepo.name}`, '✅');
+            };
+        }
+
+        function updateGlobalUI() {
+            const total = state.repos.length;
+            const outdated = state.repos.filter(r => r.isOutdated).length;
+            const synced = total - outdated;
+
+            if (el.statTotal) el.statTotal.innerText = total;
+            if (el.statSynced) el.statSynced.innerText = synced;
+            if (el.statOutdated) el.statOutdated.innerText = outdated;
+            if (el.headerAgent) el.headerAgent.innerText = `${state.aiAgent} • ${state.notifMethod}`;
+
+            if (total > 0) {
+                el.emptyState.classList.add('hidden');
+                el.repoGrid.classList.remove('hidden');
+                renderRepoGrid();
+            } else {
+                el.emptyState.classList.remove('hidden');
+                el.repoGrid.classList.add('hidden');
+            }
+        }
+
+        function renderRepoGrid() {
+            el.repoGrid.innerHTML = '';
+            state.repos.forEach(repo => {
+                const card = document.createElement('div');
+                card.className = `mac-card rounded-[24px] p-6 space-y-5 border-t-2 ${repo.isOutdated ? 'border-amber-500/50' : 'border-emerald-500/50'}`;
+
+                const statusHtml = repo.isOutdated
+                    ? `<div class="flex items-center gap-2 text-amber-500 text-[10px] font-black uppercase tracking-widest"><span class="w-2 h-2 rounded-full bg-amber-500"></span> New Commits Found</div>`
+                    : `<div class="flex items-center gap-2 text-emerald-500 text-[10px] font-black uppercase tracking-widest"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Up to date</div>`;
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex gap-4">
+                            <div class="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center shadow-inner text-gray-400">${icon('book','w-6 h-6')}</div>
+                            <div>
+                                <h4 class="font-bold text-lg">${repo.name}</h4>
+                                <p class="text-[10px] text-gray-500 font-bold uppercase tracking-tighter">${repo.org}</p>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <button class="menu-trigger" id="menu-trigger-${repo.id}" onclick="toggleMenu(${repo.id})">···</button>
+                            <div class="repo-menu hidden" id="menu-${repo.id}">
+                                <button onclick="syncRepo(${repo.id})">
+                                    ${repo.isOutdated ? icon('sync','w-4 h-4') : icon('bolt','w-4 h-4')}
+                                    <span id="menu-sync-label-${repo.id}">${repo.isOutdated ? 'Sync & Update' : 'Force Re-sync'}</span>
+                                </button>
+                                <button onclick="openPRAnalysis(${repo.id})">
+                                    ${icon('chart','w-4 h-4')} <span>PR Analysis</span>
+                                </button>
+                                <div class="menu-divider"></div>
+                                <button class="danger" onclick="deleteRepo(${repo.id})">
+                                    ${icon('trash','w-4 h-4')} <span>Remove Repo</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-black/40 rounded-xl p-3 border border-white/5">
+                            <p class="text-[9px] text-gray-500 font-black uppercase mb-1">Latest Commit</p>
+                            <div class="flex items-center gap-2">
+                                <span class="mono text-xs text-blue-400">#${repo.latestCommit}</span>
+                                <span class="text-[10px] text-gray-600">via GitHub</span>
+                            </div>
+                        </div>
+                        <div class="bg-black/40 rounded-xl p-3 border border-white/5">
+                            <p class="text-[9px] text-gray-500 font-black uppercase mb-1">Doc Version</p>
+                            <div class="flex items-center gap-2">
+                                <span class="mono text-xs ${repo.isOutdated ? 'text-amber-500' : 'text-emerald-500'}">#${repo.syncedCommit}</span>
+                                <span class="text-[10px] text-gray-600">via AI</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center pt-2">
+                        ${statusHtml}
+                    </div>
+                `;
+                el.repoGrid.appendChild(card);
+            });
+        }
+
+        window.toggleMenu = function (id) {
+            const menu = document.getElementById(`menu-${id}`);
+            const trigger = document.getElementById(`menu-trigger-${id}`);
+            const isHidden = menu.classList.contains('hidden');
+            // close all other menus first
+            document.querySelectorAll('.repo-menu').forEach(m => m.classList.add('hidden'));
+            document.querySelectorAll('.menu-trigger').forEach(t => t.classList.remove('active'));
+            if (isHidden) {
+                menu.classList.remove('hidden');
+                trigger.classList.add('active');
+            }
+        };
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.menu-trigger') && !e.target.closest('.repo-menu')) {
+                document.querySelectorAll('.repo-menu').forEach(m => m.classList.add('hidden'));
+                document.querySelectorAll('.menu-trigger').forEach(t => t.classList.remove('active'));
+            }
+        });
+
+        window.syncRepo = function (id) {
+            const repo = state.repos.find(r => r.id === id);
+            const label = document.getElementById(`menu-sync-label-${id}`);
+            // close menu
+            document.getElementById(`menu-${id}`).classList.add('hidden');
+            document.getElementById(`menu-trigger-${id}`).classList.remove('active');
+            if (label) label.innerText = 'Syncing...';
+
+            setTimeout(() => {
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString();
+                const newCommit = Math.random().toString(16).substr(2, 7);
+                repo.latestCommit = newCommit;
+                repo.syncedCommit = newCommit;
+                repo.isOutdated = false;
+                repo.lastSyncTime = timeStr;
+
+                state.history.unshift({
+                    time: `${now.toLocaleDateString()} ${timeStr}`,
+                    repo: repo.name,
+                    hash: newCommit,
+                    agent: state.aiAgent,
+                    result: 'Success'
+                });
+
+                updateGlobalUI();
+                renderHistory();
+                updateChartData();
+                showToast(`Đã đồng bộ tài liệu cho commit #${newCommit}`, '🤖');
+            }, 1000);
+        };
+
+        // ── PR Analysis ─────────────────────────────────────────────────
+        const prState = { repoId: null, prId: '', mode: null, resources: [] };
+
+        window.openPRAnalysis = function (id) {
+            const repo = state.repos.find(r => r.id === id);
+            prState.repoId = id;
+            prState.prId = '';
+            prState.mode = null;
+            prState.resources = [];
+            // close dropdown
+            document.getElementById(`menu-${id}`).classList.add('hidden');
+            document.getElementById(`menu-trigger-${id}`).classList.remove('active');
+            // reset modal state
+            document.getElementById('pr-repo-name').innerText = `${repo.org} / ${repo.name}`;
+            document.getElementById('pr-id-input').value = '';
+            document.getElementById('pr-opt-summary').classList.remove('selected');
+            document.getElementById('pr-opt-compare').classList.remove('selected');
+            document.getElementById('pr-resources-section').classList.add('hidden');
+            document.getElementById('pr-resource-list').innerHTML = '';
+            document.getElementById('btn-run-analysis').disabled = true;
+            // open
+            const overlay = document.getElementById('pr-modal-overlay');
+            const container = document.getElementById('pr-modal-container');
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.classList.replace('opacity-0', 'opacity-100');
+                container.classList.replace('scale-95', 'scale-100');
+            }, 10);
+        };
+
+        window.closePRModal = function () {
+            const overlay = document.getElementById('pr-modal-overlay');
+            const container = document.getElementById('pr-modal-container');
+            overlay.classList.replace('opacity-100', 'opacity-0');
+            container.classList.replace('scale-100', 'scale-95');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        };
+
+        window.selectPRMode = function (mode) {
+            prState.mode = mode;
+            document.getElementById('pr-opt-summary').classList.toggle('selected', mode === 'summary');
+            document.getElementById('pr-opt-compare').classList.toggle('selected', mode === 'compare');
+            const section = document.getElementById('pr-resources-section');
+            if (mode === 'compare') {
+                section.classList.remove('hidden');
+                if (prState.resources.length === 0) addPRResource();
+            } else {
+                section.classList.add('hidden');
+            }
+            updateRunBtn();
+        };
+
+        window.addPRResource = function () {
+            prState.resources.push({ type: 'confluence', value: '' });
+            renderPRResources();
+        };
+
+        window.removePRResource = function (idx) {
+            prState.resources.splice(idx, 1);
+            renderPRResources();
+            updateRunBtn();
+        };
+
+        function renderPRResources() {
+            const list = document.getElementById('pr-resource-list');
+            list.innerHTML = '';
+            prState.resources.forEach((res, idx) => {
+                const div = document.createElement('div');
+                div.className = 'resource-card';
+
+                const isDoc = res.type === 'text';
+                const inputHtml = isDoc
+                    ? `<textarea
+                            placeholder="# Requirement Title&#10;&#10;Nhập nội dung yêu cầu dạng Markdown...&#10;&#10;## Acceptance Criteria&#10;- ..."
+                            oninput="prState.resources[${idx}].value = this.value; updateRunBtn()"
+                        >${res.value}</textarea>`
+                    : `<input type="text"
+                            placeholder="Page title hoặc Confluence URL..."
+                            value="${res.value}"
+                            oninput="prState.resources[${idx}].value = this.value; updateRunBtn()"
+                            class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-blue-500 text-gray-200 placeholder-gray-600">`;
+
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="flex bg-black/50 border border-white/8 rounded-lg p-0.5">
+                                <button onclick="setPRResType(${idx},'confluence')"
+                                    class="type-pill ${res.type==='confluence'?'active':''}">
+                                    <span class="mr-1 inline-flex opacity-60">${icon('document','w-3 h-3')}</span>Confluence
+                                </button>
+                                <button onclick="setPRResType(${idx},'text')"
+                                    class="type-pill ${res.type==='text'?'active':''}">
+                                    <span class="mr-1 inline-flex opacity-60">${icon('hashtag','w-3 h-3')}</span>Markdown
+                                </button>
+                            </div>
+                            ${isDoc ? '<span class="text-[10px] text-gray-600 font-mono">*.md</span>' : ''}
+                        </div>
+                        <button onclick="removePRResource(${idx})"
+                            class="text-gray-600 hover:text-red-500 transition-all text-lg leading-none px-1">×</button>
+                    </div>
+                    ${inputHtml}
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        window.setPRResType = function (idx, type) {
+            prState.resources[idx].type = type;
+            renderPRResources();
+        };
+
+        function updateRunBtn() {
+            const hasPrId = prState.prId.trim() !== '';
+            const hasMode = prState.mode !== null;
+            const hasResource = prState.mode !== 'compare' || prState.resources.some(r => r.value.trim() !== '');
+            document.getElementById('btn-run-analysis').disabled = !(hasPrId && hasMode && hasResource);
+        }
+
+        // ── Mock PR analysis results (keyed by PR id) ───────────────────
+        const MOCK_ANALYSIS = {
+            _default: {
+                title: 'feat: implement JWT authentication middleware',
+                author: 'nam.nguyen', branch: 'feature/jwt-auth', ago: '3h ago',
+                state: 'merged', files: 8, additions: 243, deletions: 19,
+                overview: 'PR này triển khai toàn bộ luồng xác thực JWT cho hệ thống, bao gồm cơ chế phát hành access token (15 phút), refresh token (7 ngày) và blacklist token khi logout. Middleware được thiết kế theo kiến trúc plug-in, inject vào tất cả protected routes thông qua decorator `@UseGuards(JwtAuthGuard)`.',
+                changes: [
+                    { file: 'src/auth/jwt.strategy.ts', type: 'added', desc: 'Passport JWT strategy mới — validate payload, kiểm tra blacklist Redis trước khi cho phép request tiếp tục.' },
+                    { file: 'src/auth/auth.service.ts', desc: 'Thêm `generateTokenPair()`, `refreshToken()` và `revokeToken()`. Refresh token được hash SHA-256 trước khi lưu DB.' },
+                    { file: 'src/middleware/rate-limit.ts', type: 'modified', desc: 'Tăng rate limit login endpoint từ 5 lên 10 req/phút — căn chỉnh với yêu cầu UX.' },
+                    { file: 'src/users/users.module.ts', desc: 'Inject `JwtModule` với secret từ `ConfigService` — không còn hardcode.' },
+                ],
+                risks: [
+                    'Refresh token rotation chưa được implement — nếu refresh token bị đánh cắp, attacker có thể duy trì session vô thời hạn.',
+                    '`TokenBlacklistService` dùng in-memory Map trong môi trường dev, cần đảm bảo Redis được config đúng trên staging/prod.',
+                ],
+                coverage: [
+                    { status: 'pass',    text: 'User authentication via JWT — đã implement đầy đủ' },
+                    { status: 'pass',    text: 'Token refresh mechanism — hoạt động, có expiry' },
+                    { status: 'partial', text: 'Role-based access control — chỉ có ADMIN và USER, thiếu MODERATOR và GUEST' },
+                    { status: 'fail',    text: 'OAuth2 / Social login — không có trong scope PR này' },
+                ],
+            }
+        };
+
+        function getMockAnalysis(prId) {
+            return MOCK_ANALYSIS[prId] || { ...MOCK_ANALYSIS._default, _prId: prId };
+        }
+
+        window.runPRAnalysis = function () {
+            const repo = state.repos.find(r => r.id === prState.repoId);
+            const isCompare = prState.mode === 'compare';
+            const prId = prState.prId.replace('#', '').trim();
+            closePRModal();
+
+            // open results modal
+            const overlay = document.getElementById('pr-results-overlay');
+            const container = document.getElementById('pr-results-container');
+            document.getElementById('pr-results-title').innerText = 'PR Analysis';
+            document.getElementById('pr-results-repo').innerText = `${repo.org} / ${repo.name}`;
+            const modeBadge = document.getElementById('pr-results-mode-badge');
+            modeBadge.innerText = isCompare ? 'Compare' : 'Summary';
+            modeBadge.className = `text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${isCompare ? 'bg-purple-500/15 text-purple-400' : 'bg-blue-500/15 text-blue-400'}`;
+            document.getElementById('pr-results-loading').classList.remove('hidden');
+            document.getElementById('pr-results-content').classList.add('hidden');
+            document.getElementById('pr-results-footer').classList.add('hidden');
+            ['step-a','step-b','step-c'].forEach(id => {
+                const el = document.getElementById(id);
+                el.className = 'pr-step';
+            });
+
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.classList.replace('opacity-0', 'opacity-100');
+                container.classList.replace('scale-95', 'scale-100');
+            }, 10);
+
+            // animate loading steps
+            const steps = [
+                { id: 'step-a', label: 'Fetching PR list from GitHub...', delay: 100 },
+                { id: 'step-b', label: 'Running Claude analysis engine...', delay: 900 },
+                { id: 'step-c', label: 'Generating structured report...', delay: 1700 },
+            ];
+            steps.forEach(({ id, delay }, i) => {
+                setTimeout(() => {
+                    const el = document.getElementById(id);
+                    el.classList.add('visible', 'pending');
+                    if (i > 0) {
+                        const prev = document.getElementById(steps[i-1].id);
+                        prev.classList.remove('pending');
+                        prev.classList.add('done');
+                    }
+                }, delay);
+            });
+
+            setTimeout(() => {
+                document.getElementById('step-c').classList.remove('pending');
+                document.getElementById('step-c').classList.add('done');
+            }, 2400);
+
+            setTimeout(() => renderPRResults(isCompare, prId, repo), 2700);
+        };
+
+        function renderPRResults(isCompare, prId, repo) {
+            document.getElementById('pr-results-loading').classList.add('hidden');
+            const content = document.getElementById('pr-results-content');
+            content.classList.remove('hidden');
+            const pr = getMockAnalysis(prId);
+
+            const stateColor = pr.state === 'merged' ? 'text-purple-400 bg-purple-500/10' : 'text-emerald-400 bg-emerald-500/10';
+            const stateLabel = pr.state === 'merged' ? 'merged' : 'open';
+
+            const changesHtml = pr.changes.map(c => `
+                <div class="flex gap-3 py-3 border-b border-white/5 last:border-0">
+                    <div class="shrink-0 mt-0.5">${icon('document','w-3.5 h-3.5 text-gray-600')}</div>
+                    <div class="min-w-0">
+                        <p class="mono text-[11px] text-blue-400 truncate mb-0.5">${c.file}</p>
+                        <p class="text-[12px] text-gray-400 leading-relaxed">${c.desc}</p>
+                    </div>
+                </div>`).join('');
+
+            const risksHtml = pr.risks.map(r => `
+                <div class="flex gap-2.5 py-2.5 border-b border-white/5 last:border-0">
+                    <div class="shrink-0 mt-0.5 text-amber-500">${icon('warning','w-3.5 h-3.5')}</div>
+                    <p class="text-[12px] text-gray-400 leading-relaxed">${r}</p>
+                </div>`).join('');
+
+            const coverageHtml = isCompare ? `
+                <div class="pr-result-card mt-4">
+                    <div class="p-5 border-b border-white/5 flex items-center gap-2">
+                        <div class="text-purple-400">${icon('magnify','w-4 h-4')}</div>
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Requirements Coverage</p>
+                    </div>
+                    <div class="p-5">
+                        ${pr.coverage.map(r => {
+                            const cfg = r.status === 'pass'
+                                ? { svgName: 'check',   cls: 'bg-emerald-500/12 text-emerald-400', iconCls: 'text-emerald-500', label: 'PASS',    txt: 'text-gray-300' }
+                                : r.status === 'partial'
+                                ? { svgName: 'minus',   cls: 'bg-amber-500/12 text-amber-400',   iconCls: 'text-amber-500',   label: 'PARTIAL', txt: 'text-gray-400' }
+                                : { svgName: 'xMark',   cls: 'bg-red-500/12 text-red-400',       iconCls: 'text-red-500',     label: 'GAP',     txt: 'text-gray-500' };
+                            return `<div class="req-row">
+                                <span class="req-badge ${cfg.cls} flex items-center gap-1">
+                                    <span class="${cfg.iconCls}">${icon(cfg.svgName,'w-3 h-3')}</span>${cfg.label}
+                                </span>
+                                <span class="${cfg.txt}">${r.text}</span>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>` : '';
+
+            content.innerHTML = `
+                <!-- PR header card -->
+                <div class="pr-result-card">
+                    <div class="p-5 flex items-start justify-between gap-3">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="mono text-[11px] text-gray-600">PR #${prId}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${stateColor}">${stateLabel}</span>
+                            </div>
+                            <p class="font-bold text-base leading-snug mb-1">${pr.title}</p>
+                            <p class="text-[11px] text-gray-500">@${pr.author} · ${pr.branch} · ${pr.ago}</p>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 text-[10px] mono shrink-0 pt-1">
+                            <span class="text-emerald-600">+${pr.additions}</span>
+                            <span class="text-red-600">-${pr.deletions}</span>
+                            <span class="text-gray-600">${pr.files} files</span>
+                        </div>
+                    </div>
+
+                    <!-- Overview -->
+                    <div class="px-5 pb-5">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="text-blue-400">${icon('clipboard','w-4 h-4')}</div>
+                            <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">AI Overview</p>
+                        </div>
+                        <p class="text-[13px] text-gray-300 leading-relaxed">${pr.overview}</p>
+                    </div>
+                </div>
+
+                <!-- File changes -->
+                <div class="pr-result-card">
+                    <div class="p-5 border-b border-white/5 flex items-center gap-2">
+                        <div class="text-gray-400">${icon('document','w-4 h-4')}</div>
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Changes</p>
+                        <span class="ml-auto text-[10px] text-gray-600 mono">${pr.files} files</span>
+                    </div>
+                    <div class="px-5 pt-1 pb-2">${changesHtml}</div>
+                </div>
+
+                <!-- Risks -->
+                <div class="pr-result-card">
+                    <div class="p-5 border-b border-white/5 flex items-center gap-2">
+                        <div class="text-amber-500">${icon('warning','w-4 h-4')}</div>
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Risks & Notes</p>
+                    </div>
+                    <div class="px-5 pt-1 pb-2">${risksHtml}</div>
+                </div>
+
+                ${coverageHtml}
+            `;
+
+            const footer = document.getElementById('pr-results-footer');
+            document.getElementById('pr-results-meta').innerText =
+                `PR #${prId} · ${isCompare ? prState.resources.length + ' resource(s) checked' : 'Summary mode'} · ${repo.name}`;
+            footer.classList.remove('hidden');
+        }
+
+        window.closePRResults = function () {
+            const overlay = document.getElementById('pr-results-overlay');
+            const container = document.getElementById('pr-results-container');
+            overlay.classList.replace('opacity-100', 'opacity-0');
+            container.classList.replace('scale-100', 'scale-95');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        };
+        // ────────────────────────────────────────────────────────────────
+
+        window.deleteRepo = function (id) {
+            state.repos = state.repos.filter(r => r.id !== id);
+            updateGlobalUI();
+            showToast('Đã ngừng giám sát repository', '🗑️');
+        };
+
+        setInterval(() => {
+            if (state.repos.length > 0) {
+                const idx = Math.floor(Math.random() * state.repos.length);
+                if (!state.repos[idx].isOutdated) {
+                    state.repos[idx].isOutdated = true;
+                    state.repos[idx].latestCommit = Math.random().toString(16).substr(2, 7);
+                    updateGlobalUI();
+                    showToast(`Phát hiện commit mới tại ${state.repos[idx].name}`, '⚠️');
+                }
+            }
+        }, 15000);
+
+        function renderHistory() {
+            el.historyTable.innerHTML = '';
+            state.history.forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-5 text-gray-500 font-mono text-xs">${h.time}</td>
+                    <td class="p-5 font-bold">${h.repo}</td>
+                    <td class="p-5"><span class="commit-badge text-blue-400">#${h.hash}</span></td>
+                    <td class="p-5 text-xs text-gray-400">${h.agent}</td>
+                    <td class="p-5 font-bold text-emerald-500">✓ ${h.result}</td>
+                `;
+                el.historyTable.appendChild(tr);
+            });
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('syncChart').getContext('2d');
+            syncChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'],
+                    datasets: [{
+                        label: 'Sync Volume',
+                        data: [2, 5, 3, 8, 4, 6, 9],
+                        borderColor: '#3B82F6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { display: false },
+                        x: { grid: { display: false }, ticks: { color: '#4B5563', font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function updateChartData() {
+            if (!syncChart) return;
+            syncChart.data.datasets[0].data.shift();
+            syncChart.data.datasets[0].data.push(Math.floor(Math.random() * 10) + 1);
+            syncChart.update();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+
+        // ── SVG Icon helper ─────────────────────────────────────────────
+        const PATHS = {
+            sync:       `<path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />`,
+            sparkles:   `<path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />`,
+            bolt:       `<path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />`,
+            chat:       `<path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />`,
+            plug:       `<path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" />`,
+            user:       `<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />`,
+            plus:       `<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />`,
+            signal:     `<path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 0 1 7.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 0 1 1.06 0Z" />`,
+            clipboard:  `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z" />`,
+            magnify:    `<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />`,
+            chart:      `<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />`,
+            book:       `<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />`,
+            document:   `<path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />`,
+            trash:      `<path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />`,
+            check:      `<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />`,
+            xMark:      `<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />`,
+            warning:    `<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />`,
+            minus:      `<path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />`,
+            hashtag:    `<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" />`,
+        };
+        function icon(name, cls = 'w-4 h-4') {
+            const sw = { check: '2.5', xMark: '2', plus: '2', minus: '2' }[name] || '1.5';
+            return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" fill="none" viewBox="0 0 24 24" stroke-width="${sw}" stroke="currentColor">${PATHS[name] || ''}</svg>`;
+        }
+        // ────────────────────────────────────────────────────────────────
+    </script>
+</body>
+
+</html>

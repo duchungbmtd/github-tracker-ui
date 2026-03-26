@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Tracker — Trình bày ý tưởng</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent-blue: #58a6ff;
+    --accent-purple: #bc8cff;
+    --accent-green: #3fb950;
+    --accent-orange: #f78166;
+    --accent-yellow: #e3b341;
+    --accent-pink: #ff7eb6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  /* ── Slides ── */
+  .deck { width: 100%; height: 100%; position: relative; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 48px 64px;
+    opacity: 0; pointer-events: none;
+    transform: translateX(60px);
+    transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+  }
+  .slide.active {
+    opacity: 1; pointer-events: all;
+    transform: translateX(0);
+  }
+  .slide.exit {
+    opacity: 0; transform: translateX(-60px);
+  }
+
+  /* ── Nav ── */
+  .nav {
+    position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    border-radius: 50px;
+    padding: 10px 24px;
+    z-index: 100;
+  }
+  .nav button {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 18px;
+    padding: 4px 10px; border-radius: 8px;
+    transition: color .2s, background .2s;
+  }
+  .nav button:hover { color: var(--text); background: rgba(255,255,255,0.07); }
+  .nav button.disabled { opacity: .3; pointer-events: none; }
+  .nav .dots { display: flex; gap: 8px; }
+  .nav .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted); cursor: pointer;
+    transition: background .2s, transform .2s;
+  }
+  .nav .dot.active { background: var(--accent-blue); transform: scale(1.4); }
+
+  .slide-num {
+    position: fixed; top: 28px; right: 36px;
+    font-size: 13px; color: var(--muted);
+    font-weight: 500; letter-spacing: .04em;
+  }
+
+  /* ── Common elements ── */
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 20px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 800; line-height: 1.1; }
+  h2 { font-size: clamp(26px, 3.5vw, 44px); font-weight: 700; line-height: 1.2; }
+  h3 { font-size: clamp(16px, 2vw, 22px); font-weight: 600; }
+  p  { font-size: clamp(14px, 1.5vw, 18px); line-height: 1.7; color: var(--muted); }
+
+  .glass {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    border-radius: 16px;
+    padding: 24px 28px;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 1000px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; width: 100%; max-width: 1100px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; width: 100%; max-width: 1100px; }
+
+  /* ── Gradient text ── */
+  .grad-blue  { background: linear-gradient(135deg, #58a6ff, #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .grad-green { background: linear-gradient(135deg, #3fb950, #58a6ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .grad-warm  { background: linear-gradient(135deg, #f78166, #e3b341); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .grad-pink  { background: linear-gradient(135deg, #ff7eb6, #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+  /* ── Animations ── */
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  @keyframes float-delay { 0%,100%{transform:translateY(0)} 50%{transform:translateY(12px)} }
+  @keyframes pulse-ring { 0%{transform:scale(1);opacity:.6} 100%{transform:scale(1.8);opacity:0} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes shimmer { 0%{background-position:-200% center} 100%{background-position:200% center} }
+  @keyframes count-up { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes blob { 0%,100%{border-radius:60% 40% 55% 45%/50% 60% 40% 50%} 50%{border-radius:40% 60% 45% 55%/60% 40% 60% 40%} }
+  @keyframes fade-up { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes type-line { from{width: 0} to{width: 100%} }
+  @keyframes cursor-blink { 50% { border-color: transparent; } }
+
+  .float { animation: float 4s ease-in-out infinite; }
+  .float-delay { animation: float-delay 5s ease-in-out infinite; }
+  .fade-up { animation: fade-up .6s ease forwards; }
+  .fade-up-1 { animation: fade-up .6s .1s ease both; }
+  .fade-up-2 { animation: fade-up .6s .2s ease both; }
+  .fade-up-3 { animation: fade-up .6s .3s ease both; }
+  .fade-up-4 { animation: fade-up .6s .4s ease both; }
+  .fade-up-5 { animation: fade-up .6s .5s ease both; }
+
+  .blob { position: fixed; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0; animation: blob 10s infinite ease-in-out; }
+  .blob-1 { width: 500px; height: 500px; background: rgba(88,166,255,.07); top: -100px; left: -100px; }
+  .blob-2 { width: 400px; height: 400px; background: rgba(188,140,255,.06); bottom: -80px; right: -80px; animation-delay: -5s; }
+  .blob-3 { width: 300px; height: 300px; background: rgba(63,185,80,.05); top: 50%; left: 40%; animation-delay: -3s; }
+
+  /* ── Custom UI Mockups ── */
+  .mockup-window {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  }
+  .mockup-header {
+    background: #0d1117;
+    border-bottom: 1px solid #30363d;
+    padding: 10px 16px;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .mac-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .mac-red { background: #ff5f56; } .mac-yellow { background: #ffbd2e; } .mac-green { background: #27c93f; }
+  .progress-track { height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; width: 100%; margin-top: 6px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #3fb950, #58a6ff); }
+
+  .btn-demo:hover {
+      transform: scale(1.05);
+      box-shadow: 0 15px 30px rgba(88, 166, 255, 0.4);
+      filter: brightness(1.1);
+  }
+  
+  .content-wrap { width: 100%; max-width: 1100px; position: relative; z-index: 10;}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div>
+<div class="slide-num" id="slideNum">1 / 8</div>
+<div class="deck" id="deck">
+
+  <!-- ════════ SLIDE 1: HERO ════════ -->
+  <div class="slide active" data-slide="1">
+    <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(88,166,255,.1); border:1px solid rgba(88,166,255,.25); border-radius:20px; padding:6px 16px; margin-bottom:24px; font-size:13px; font-weight:500; color:var(--accent-blue);">
+      <div style="width:8px;height:8px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 8px var(--accent-green); animation: pulse-ring 1.5s infinite;"></div>
+      Giải pháp tự động hóa nội bộ hệ thống
+    </div>
+    <div class="float" style="width:80px;height:80px;background:linear-gradient(135deg,#58a6ff,#bc8cff);border-radius:22px;display:flex;align-items:center;justify-content:center;margin-bottom:32px;box-shadow:0 0 40px rgba(88,166,255,.4),0 0 80px rgba(188,140,255,.2);">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"></path><path d="M8 14S10 16 12 16 16 14 16 14"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+    </div>
+    <h1 class="grad-blue fade-up" style="text-align:center; margin-bottom:12px;">GitHub Tracker AI</h1>
+    <p class="fade-up-1" style="font-size:20px; color:var(--muted); max-width:650px; text-align:center; margin-top:16px; line-height:1.6;">
+      Trợ lý AI giúp Ban Quản lý và Kỹ sư <strong style="color:var(--text)">kiểm soát tiến độ Pull Request</strong>,
+      phân tích chất lượng mã nguồn và <strong style="color:var(--text)">tự động đồng bộ tài liệu</strong> — triệt tiêu 100% độ trễ của Spec.
+    </p>
+    <div class="fade-up-2" style="display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; justify-content:center;">
+      <span class="tag" style="background:rgba(88,166,255,.08); border-color:rgba(88,166,255,.3); color:var(--accent-blue);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg> Real-time Tracker</span>
+      <span class="tag" style="background:rgba(188,140,255,.08); border-color:rgba(188,140,255,.3); color:var(--accent-purple);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> AI Guardrails</span>
+      <span class="tag" style="background:rgba(63,185,80,.08); border-color:rgba(63,185,80,.3); color:var(--accent-green);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg> Desktop App</span>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 2: PAIN POINTS (DEVS & MANAGERS) ════════ -->
+  <div class="slide" data-slide="2">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:36px;">
+        <div class="tag fade-up" style="background:rgba(247,129,102,.1); border:1px solid rgba(247,129,102,.2); color:#f78166;">Bài toán nhức nhối</div>
+        <h2 class="fade-up-1">Quá trình Review & <span class="grad-warm">Đồng bộ Tài liệu</span><br>đang tiêu tốn rất nhiều tài nguyên</h2>
+      </div>
+
+      <div class="grid-3 fade-up-2">
+        <div class="glass" style="border-top:3px solid #f78166;">
+          <div style="width:40px;height:40px;background:rgba(247,129,102,.1);color:#f78166;display:flex;align-items:center;justify-content:center;border-radius:10px;margin-bottom:12px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <h3 style="margin-bottom:8px;">Góc nhìn Developer</h3>
+          <p style="font-size:14px;">Review thủ công code và spec mất 2-4 giờ mỗi ngày. PR bị tồn đọng (bottleneck).</p>
+        </div>
+
+        <div class="glass" style="border-top:3px solid #e3b341;">
+          <div style="width:40px;height:40px;background:rgba(227,179,65,.1);color:#e3b341;display:flex;align-items:center;justify-content:center;border-radius:10px;margin-bottom:12px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+          </div>
+          <h3 style="margin-bottom:8px;">Tài liệu Outdated</h3>
+          <p style="font-size:14px;">Code update liên tục nhưng Specification không ai cập nhật. Lõi (Core) và Tài liệu vĩnh viễn lệch pha.</p>
+        </div>
+
+        <div class="glass" style="border-top:3px solid #bc8cff;">
+          <div style="width:40px;height:40px;background:rgba(188,140,255,.1);color:#bc8cff;display:flex;align-items:center;justify-content:center;border-radius:10px;margin-bottom:12px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg>
+          </div>
+          <h3 style="margin-bottom:8px;">Góc nhìn Người Quản lý</h3>
+          <p style="font-size:14px;">Rất khó đo lường tiến độ chính xác của từng PR. Tech Lead không có công cụ tự động để audit độ phủ yêu cầu (Requirements).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 3: FOR MANAGERS (DASHBOARD MOCKUP) ════════ -->
+  <div class="slide" data-slide="3">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:30px;">
+        <div class="tag fade-up" style="background:linear-gradient(135deg,rgba(63,185,80,.15),rgba(88,166,255,.15)); border:1px solid rgba(63,185,80,.2); color:#3fb950;">Dành cho vị trí Quản lý (Manager View)</div>
+        <h2 class="fade-up-1">Kiểm soát toàn cảnh. <span class="grad-green">Đồng bộ tự động chuẩn hóa.</span></h2>
+        <p class="fade-up-2" style="font-size: 15px; margin-top: 6px;">Check tiến trình hoàn thành PR và Audit tài liệu Spec 100% tự động.</p>
+      </div>
+
+      <div class="grid-2 fade-up-3" style="align-items:center;">
+        
+        <!-- Left: Feature list -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="glass" style="padding:16px 20px;">
+            <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+              <span style="color:#3fb950;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span>
+              <h3 style="font-size:15px; color:#fff;">Live Progress Tracking</h3>
+            </div>
+            <p style="font-size:13px; margin-left:36px; color:var(--muted);">Quản lý nắm bắt trạng thái hoàn thiện của hàng trăm PR chỉ qua Dashboard duy nhất. Màn hình tự động reload liên tục không cần F5.</p>
+          </div>
+          <div class="glass" style="padding:16px 20px;">
+            <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+              <span style="color:#58a6ff;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></span>
+              <h3 style="font-size:15px; color:#fff;">Real-time Documentation Sync</h3>
+            </div>
+            <p style="font-size:13px; margin-left:36px; color:var(--muted);">Mỗi khi Code changes, AI tự động quét và sinh ngược Spec (Reverse Sync), giúp Base Document của Team vĩnh viễn không bị lỗi thời (Outdated).</p>
+          </div>
+        </div>
+
+        <!-- Right: UI Mockup -->
+        <div class="mockup-window float" style="height: 320px;">
+          <div class="mockup-header">
+            <div class="mac-dot mac-red"></div><div class="mac-dot mac-yellow"></div><div class="mac-dot mac-green"></div>
+            <span style="margin-left:10px; font-size:12px; color:#8b949e; font-family:'JetBrains Mono', monospace;">Dashboard Quản lý — Trạng thái Chạy Sync AI</span>
+          </div>
+          <div style="padding: 16px;">
+            <!-- Mock Log 1 -->
+            <div style="background:rgba(255,255,255,.03); border:1px solid #30363d; border-radius:8px; padding:12px; margin-bottom:12px;">
+               <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                 <span style="font-size:13px; font-weight:600; color:#fff;">🚀 backend-services / PR #104</span>
+                 <span style="font-size:11px; padding:2px 6px; border-radius:10px; background:rgba(63,185,80,.1); color:#3fb950; border:1px solid rgba(63,185,80,.2);">Completed</span>
+               </div>
+               <div style="font-size:12px; color:#8b949e; margin-bottom:8px;">Đã phân tích Diff và chuẩn hóa Requirement Docs cho Payment Interface.</div>
+               <div class="progress-track"><div class="progress-fill" style="width:100%;"></div></div>
+            </div>
+            <!-- Mock Log 2 -->
+            <div style="background:rgba(255,255,255,.03); border:1px solid #30363d; border-radius:8px; padding:12px;">
+               <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                 <span style="font-size:13px; font-weight:600; color:#fff;">⚡ mobile-react-native / PR #78</span>
+                 <span style="font-size:11px; padding:2px 6px; border-radius:10px; background:rgba(88,166,255,.1); color:#58a6ff; border:1px solid rgba(88,166,255,.2); animation:pulse-ring 2s infinite;">Syncing...</span>
+               </div>
+               <div style="font-size:12px; color:#8b949e; margin-bottom:8px;">Đang dò tìm luồng dữ liệu Login Screen và cấu hình Confluence...</div>
+               <div class="progress-track"><div class="progress-fill" style="width:40%; transition: width 3s linear;"></div></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 4: MULTIPLY CONTEXT ════════ -->
+  <div class="slide" data-slide="4">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:30px;">
+        <div class="tag fade-up" style="background:linear-gradient(135deg,rgba(188,140,255,.15),rgba(255,126,182,.15)); border:1px solid rgba(188,140,255,.2); color:#bc8cff;">Siêu năng lực AI</div>
+        <h2 class="fade-up-1">Tổng hợp <span class="grad-pink">Ngữ cảnh (Context) cực đại</span></h2>
+        <p class="fade-up-2" style="font-size:15px; margin-top:6px;">Lần đầu tiên AI hiểu được Logic Business thông qua sự giao thoa nhiều luồng tài liệu.</p>
+      </div>
+
+      <div class="fade-up-3" style="position:relative; max-width:900px; margin:0 auto; padding: 40px 0; display:flex; justify-content:space-between; align-items:center;">
+        
+        <!-- Left: Sources -->
+        <div style="display:flex; flex-direction:column; gap:16px; width:260px;">
+           <div class="glass" style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-color:#58a6ff; box-shadow:0 0 20px rgba(88,166,255,.1);">
+             <svg width="24" height="24" viewBox="0 0 24 24" fill="#58a6ff"><path d="M12 2L2 22h20L12 2z"/></svg> <span style="font-weight:600; font-size:14px;">Jira Tickets</span>
+           </div>
+           <div class="glass" style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-color:#bc8cff; box-shadow:0 0 20px rgba(188,140,255,.1);">
+             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#bc8cff" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> <span style="font-weight:600; font-size:14px;">Confluence / Notion</span>
+           </div>
+           <div class="glass" style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-color:#3fb950; box-shadow:0 0 20px rgba(63,185,80,.1);">
+             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg> <span style="font-weight:600; font-size:14px;">Markdown Specs</span>
+           </div>
+        </div>
+
+        <!-- Center: AI Brain -->
+        <div class="float-delay" style="position:relative; width:200px; display:flex; justify-content:center; align-items:center;">
+           <div style="position:absolute; width:120px; height:1px; background:linear-gradient(90deg,#58a6ff,transparent); left:-100px; top:50%;"></div>
+           <div style="width:90px; height:90px; background:linear-gradient(135deg,#ff7eb6,#bc8cff); border-radius:50%; box-shadow:0 0 50px rgba(255,126,182,.5), inset 0 0 20px rgba(255,255,255,.5); display:flex; align-items:center; justify-content:center; z-index:2;">
+             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+           </div>
+           <div style="position:absolute; width:120px; height:1px; background:linear-gradient(90deg,transparent,#f78166); right:-100px; top:50%;"></div>
+        </div>
+
+        <!-- Right: Output -->
+        <div class="mockup-window" style="width:340px; box-shadow:0 0 40px rgba(247,129,102,.2);">
+           <div class="mockup-header">
+            <div class="mac-dot mac-red"></div><div class="mac-dot mac-yellow"></div><div class="mac-dot mac-green"></div>
+            <span style="margin-left:8px; font-size:11px; color:#8b949e;">Output.md</span>
+          </div>
+          <div style="padding:16px; font-family:'JetBrains Mono', monospace; font-size:11px; color:#e6edf3; overflow:hidden;">
+             <span style="color:#bc8cff;"># AI Generated Context</span><br><br>
+             > Giao thoa dữ liệu thành công:<br>
+             [✓] 14 Yêu cầu từ Jira (Business Flow)<br>
+             [✓] Sơ đồ DB cấu trúc thẻ từ Confluence<br>
+             [✓] Code Logic trong file `auth.py`<br><br>
+             <span style="color:#3fb950;">[Conclusion]: Hệ thống khớp 100% với Spec. Sẵn sàng generate tài liệu QA.</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 5: WORKFLOW (HOW IT WORKS) ════════ -->
+  <div class="slide" data-slide="5">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:40px;">
+        <div class="tag fade-up" style="background:rgba(88,166,255,.1); border:1px solid rgba(88,166,255,.2); color:#58a6ff;">Kiến trúc Workflow</div>
+        <h2 class="fade-up-1">Hoạt động trơn tru trong <span class="grad-blue">1 Cú Click</span></h2>
+      </div>
+
+      <div class="grid-3 fade-up-2" style="max-width:960px; margin:0 auto; text-align:center; position:relative;">
+        <div style="position:absolute; top:40px; left:20%; right:20%; border-top:2px dashed rgba(255,255,255,.1); z-index:0;"></div>
+        
+        <div style="position:relative; z-index:1; background:var(--bg); padding:10px;">
+           <div class="float" style="width:60px;height:60px;margin:0 auto 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;display:flex;align-items:center;justify-content:center;color:#fff;">
+             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.418 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.379.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.161 22 16.416 22 12c0-5.523-4.477-10-10-10z"></path></svg>
+           </div>
+           <h3 style="font-size:15px;">1. GitHub API</h3>
+           <p style="font-size:13px;margin-top:8px;">Load toàn bộ Diff, Commits, Changeset tự động từ PR mới nhất.</p>
+        </div>
+
+        <div style="position:relative; z-index:1; background:var(--bg); padding:10px;">
+           <div class="float-delay" style="width:60px;height:60px;margin:0 auto 16px;background:linear-gradient(135deg,rgba(188,140,255,.2),rgba(88,166,255,.2));border:1px solid rgba(188,140,255,.4);border-radius:16px;display:flex;align-items:center;justify-content:center;color:#fff;">
+             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+           </div>
+           <h3 style="font-size:15px;color:#bc8cff;">2. Claude AI Engine</h3>
+           <p style="font-size:13px;margin-top:8px;">LLM mạnh mẽ đọc hiểu Specs, đối chiếu code logic và detect lỗi tiềm ẩn.</p>
+        </div>
+
+        <div style="position:relative; z-index:1; background:var(--bg); padding:10px;">
+           <div class="float" style="width:60px;height:60px;margin:0 auto 16px;background:rgba(63,185,80,.15);border:1px solid rgba(63,185,80,.3);border-radius:16px;display:flex;align-items:center;justify-content:center;color:#3fb950;">
+             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+           </div>
+           <h3 style="font-size:15px;color:#3fb950;">3. Docs & Slack Output</h3>
+           <p style="font-size:13px;margin-top:8px;">Tự sinh Markdown đẩy thẳng vào Confluence/Github Docs & Báo cáo Slack.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 6: UI MOCKUP DETAIL ════════ -->
+  <div class="slide" data-slide="6">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:32px;">
+        <div class="tag fade-up" style="background:rgba(188,140,255,.1); border:1px solid rgba(188,140,255,.2); color:#bc8cff;">Báo cáo Sinh lời (AI Reports)</div>
+        <h2 class="fade-up-1">Phân mảnh thành <span class="grad-pink">4 Module Độc lập</span></h2>
+        <p class="fade-up-2" style="font-size:14px; margin-top:8px;">Đáp ứng góc nhìn đa chiều: Từ Tech, QA đến Product Manager.</p>
+      </div>
+
+      <!-- Tab Mockup -->
+      <div class="mockup-window glass fade-up-3" style="max-width:800px; margin:0 auto; padding:0;">
+        <div class="mockup-header" style="background:rgba(255,255,255,.02);">
+          <div class="mac-dot mac-red"></div><div class="mac-dot mac-yellow"></div><div class="mac-dot mac-green"></div>
+          <span style="margin-left:8px; font-size:12px; color:#fff; font-weight:600;">PR Analysis Results</span>
+        </div>
+        <div style="padding:16px 20px;">
+          <!-- Custom macOS Tabs -->
+          <div style="display:flex; gap:4px; background:rgba(0,0,0,.3); border-radius:8px; padding:4px; margin-bottom:20px; width: fit-content; border:1px solid rgba(255,255,255,.05);">
+             <div style="padding:6px 16px; font-size:12px; font-weight:600; background:#30363d; border-radius:6px; color:#fff; cursor:pointer;">📋 Overview</div>
+             <div style="padding:6px 16px; font-size:12px; font-weight:500; color:#8b949e; cursor:pointer;">✅ Tasks</div>
+             <div style="padding:6px 16px; font-size:12px; font-weight:500; color:#8b949e; cursor:pointer;">💼 Business</div>
+             <div style="padding:6px 16px; font-size:12px; font-weight:500; color:#8b949e; cursor:pointer;">⚙️ Technical</div>
+          </div>
+          <!-- Typewriter Effect Block -->
+          <div style="font-family:'JetBrains Mono', monospace; font-size:13px; color:#c9d1d9; line-height:1.7;">
+            <div><span style="color:#58a6ff;font-weight:bold;">[SUMMARY]</span> PR #88 thêm tính năng Payment Gateway integration (Momo/ZaloPay) vào hệ thống checkout.</div>
+            <br>
+            <div style="color:#3fb950; font-weight:bold;">Tỷ lệ phủ Requirement (Coverage): 8/8 Điểm</div>
+            <div style="color:#ff7eb6; font-weight:bold;">Cảnh báo (Security): Pass</div>
+            <br>
+            <!-- Animated Typewriter -->
+            <div style="display:inline-block; overflow:hidden; white-space:nowrap; border-right:2px solid #fff; width:0; animation:type-line 4s steps(60, end) infinite, cursor-blink 1s step-end infinite;">
+              <span style="color:#8b949e;">> Kết luận AI: PR an toàn để Merge. Không ảnh hưởng API cũ.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 7: BENEFITS ════════ -->
+  <div class="slide" data-slide="7">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:40px;">
+        <div class="tag fade-up" style="background:rgba(63,185,80,.1); border:1px solid rgba(63,185,80,.2); color:#3fb950;">Lợi ích</div>
+        <h2 class="fade-up-1">Tiết kiệm thời gian.<br><span class="grad-green">Nâng cao chất lượng.</span></h2>
+      </div>
+
+      <div class="grid-3 fade-up-2" style="max-width:900px; margin:0 auto;">
+        <div class="glass" style="text-align:center;">
+          <div style="font-size:clamp(44px,7vw,64px);font-weight:900;background:linear-gradient(135deg,#3fb950,#58a6ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">85%</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5;">Giảm thời gian<br>review tài liệu thủ công & viết Specs</div>
+        </div>
+        <div class="glass" style="text-align:center;">
+          <div style="font-size:clamp(44px,7vw,64px);font-weight:900;background:linear-gradient(135deg,#58a6ff,#bc8cff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">3s</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5;">Tốc độ AI truy vấn<br>hàng vạn dòng code và Docs</div>
+        </div>
+        <div class="glass" style="text-align:center;">
+          <div style="font-size:clamp(44px,7vw,64px);font-weight:900;background:linear-gradient(135deg,#f78166,#e3b341);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">0%</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5;">Độ lệch pha (Out-of-sync)<br>giữa Tài liệu Requirement và Thực tế Code</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SLIDE 8: ROADMAP / CTA ════════ -->
+  <div class="slide" data-slide="8">
+    <div class="content-wrap">
+      <div style="text-align:center; margin-bottom:36px;">
+        <h2 class="fade-up-1">Tham quan thực tế <span class="grad-pink">Giao diện (UI)</span></h2>
+        <p class="fade-up-2" style="margin-top:8px;">Bản Prototype mang tới 2 trải nghiệm UI cho bạn lựa chọn.</p>
+      </div>
+
+      <!-- Final CTA -->
+      <div class="fade-up-4" style="margin-top:56px; text-align:center; position:relative;">
+        <div style="position:relative; display:inline-block;">
+          <div style="position:absolute; inset:-20px; border-radius:50%; border:1px solid rgba(88,166,255,.15); animation:pulse-ring 3s infinite;"></div>
+          <div style="position:absolute; inset:-40px; border-radius:50%; border:1px solid rgba(88,166,255,.08); animation:pulse-ring 3s .8s infinite;"></div>
+          <a href="index.html" class="btn-demo" style="text-decoration:none; background:linear-gradient(135deg,#58a6ff,#bc8cff); border-radius:50px; padding:18px 50px; font-weight:700; font-size:18px; color:white; box-shadow:0 0 40px rgba(88,166,255,.3), 0 0 80px rgba(188,140,255,.15); cursor:pointer; position:relative; z-index:1; display:inline-flex; align-items:center; gap:12px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            Truy cập Live Demo UI
+          </a>
+        </div>
+        <p style="margin-top:30px; font-size:14px; font-weight:600; color:var(--muted);">Công nghệ: Electron.js · Vanilla JS · TailwindCSS · AI Engine</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <button id="prev" onclick="navigate(-1)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+  <div class="dots" id="dots"></div>
+  <button id="next" onclick="navigate(1)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let current  = 0;
+
+  // Build dots
+  const dotsEl = document.getElementById('dots');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(index) {
+    if (index < 0 || index >= total) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current].classList.remove('exit'), 500);
+    current = index;
+    slides[current].classList.add('active');
+
+    // Update dots
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+
+    // Update counter
+    document.getElementById('slideNum').textContent = (current + 1) + ' / ' + total;
+
+    // Update nav buttons
+    document.getElementById('prev').classList.toggle('disabled', current === 0);
+    document.getElementById('next').classList.toggle('disabled', current === total - 1);
+  }
+
+  function navigate(dir) { goTo(current + dir); }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); navigate(1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); navigate(-1); }
+    if (e.key === 'Home') goTo(0);
+    if (e.key === 'End')  goTo(total - 1);
+  });
+
+  // Init
+  goTo(0);
+</script>
+</body>
+</html>

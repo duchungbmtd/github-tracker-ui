@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Tracker - Living Document</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+        }
+
+        .container { width: 100%; height: 100%; position: relative; }
+
+        .slide {
+            position: absolute; inset: 0;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.8s ease;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 30px 40px;
+        }
+        .slide.active { opacity: 1; pointer-events: all; }
+
+        h1 { font-size: 2.8rem; font-weight: 900; margin-bottom: 10px; text-align: center; }
+        .subtitle {
+            font-family: 'Inter'; font-size: 1.15rem; color: #8b949e;
+            text-align: center; max-width: 800px; line-height: 1.65; margin-bottom: 28px;
+        }
+
+        /* ======================================================
+           SHARED: Doc Card — anchor element across both slides
+           ====================================================== */
+        .doc-card {
+            border-radius: 14px; padding: 18px 20px;
+            display: flex; flex-direction: column; gap: 10px; width: 210px;
+        }
+        .doc-card.stale {
+            background: rgba(248,81,73,0.07);
+            border: 2px solid rgba(248,81,73,0.3);
+        }
+        .doc-card.fresh {
+            background: rgba(63,185,80,0.08);
+            border: 2px solid rgba(63,185,80,0.55);
+        }
+        .dc-icon-row { display: flex; align-items: center; gap: 9px; }
+        .dc-icon  { font-size: 1.7rem; }
+        .dc-title { font-weight: 700; font-size: 0.9rem; line-height: 1.3; }
+        .dc-tag {
+            font-family: 'Inter'; font-size: 0.68rem;
+            padding: 3px 8px; border-radius: 4px; display: inline-block;
+        }
+        .stale .dc-tag { background: rgba(248,81,73,0.15); color: #f85149; }
+        .fresh .dc-tag { background: rgba(63,185,80,0.15);  color: #3fb950; }
+        .dc-lines { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+        .dc-line  { height: 6px; border-radius: 3px; }
+        .stale .dc-line { background: rgba(255,255,255,0.07); }
+        .fresh .dc-line { background: rgba(63,185,80,0.22); }
+        .dc-timestamp {
+            font-family: 'Inter'; font-size: 0.72rem; font-weight: 600;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .stale .dc-timestamp { color: #f85149; }
+        .fresh .dc-timestamp { color: #3fb950; }
+
+        /* ======================================================
+           SHARED: Actor chips
+           ====================================================== */
+        .actor {
+            display: flex; align-items: center; gap: 8px;
+            padding: 9px 14px; border-radius: 10px;
+            border: 1.5px solid; font-weight: 700; font-size: 0.9rem;
+            background: rgba(255,255,255,0.04);
+        }
+        .actor-vn { border-color: #ff7b72; color: #ff7b72; }
+        .actor-jp { border-color: #79c0ff; color: #79c0ff; }
+        .actor-ai { border-color: #d2a8ff; color: #d2a8ff; }
+
+        /* ======================================================
+           SHARED: Animations
+           ====================================================== */
+        @keyframes fly-right { 0% { left: 0;    opacity: 1; } 100% { left: 100%; opacity: 0; } }
+        @keyframes fly-left  { 0% { right: 0;   opacity: 1; } 100% { right: 100%; opacity: 0; } }
+        @keyframes fade-in   { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes pop-in    { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+        @keyframes slide-up  { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+        .dot {
+            position: absolute; width: 8px; height: 8px; border-radius: 50%;
+            top: -3px; opacity: 0;
+        }
+        .p-path { position: absolute; height: 2px; background: rgba(255,255,255,0.1); }
+
+
+        /* ======================================================
+           SLIDE 1 — THE PROBLEM
+           Layout: Teams (top-left) → Repo (center-top)
+                   Weak dashed line → Doc (top-right, rare updates)
+                   Vertical beam ↓ → AI Agent (bottom, exhausted)
+           ====================================================== */
+        .s1-wrap {
+            position: relative;
+            width: 960px; height: 400px;
+        }
+
+        /* Teams: top-left */
+        .s1-team { position: absolute; left: 0; }
+        .s1-vn { top: 44px; }
+        .s1-jp { top: 124px; }
+
+        /* Annotation label above commit paths */
+        .s1-commit-label {
+            position: absolute; left: 154px; top: 20px;
+            font-family: 'Inter'; font-size: 0.68rem; color: #6e7681;
+            font-style: italic;
+        }
+
+        /* Horizontal particle paths: teams → repo */
+        .pp-vn { left: 154px; top: 67px;  width: 176px; }  /* VN center y = 44+23=67  */
+        .pp-jp { left: 154px; top: 147px; width: 176px; }  /* JP center y = 124+23=147 */
+
+        #slide1.active .dot-vn { background: #ff7b72; box-shadow: 0 0 6px #ff7b72; animation: fly-right 0.85s infinite linear; }
+        #slide1.active .dot-jp { background: #79c0ff; box-shadow: 0 0 6px #79c0ff; animation: fly-right 0.85s infinite linear 0.35s; }
+
+        /* Repo: upper-center */
+        .s1-repo {
+            position: absolute; left: 330px; top: 44px;
+            width: 130px; height: 130px;
+            background: #161b22; border: 2px solid #30363d; border-radius: 16px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+        }
+        /* center of repo: x=395, y=109 */
+        .s1-repo-icon  { font-size: 2.2rem; }
+        .s1-repo-label { font-family: 'Inter'; font-size: 0.65rem; color: #8b949e; }
+        .s1-repo-badge {
+            font-family: 'Inter'; font-size: 0.62rem; font-weight: 700;
+            padding: 2px 7px; border-radius: 20px;
+            background: rgba(255,123,114,0.15); color: #ff7b72;
+        }
+        #slide1.active .s1-repo { animation: repo-active 3s infinite ease-in-out; }
+        @keyframes repo-active {
+            0%,100% { border-color: #30363d; }
+            50%     { border-color: #ff7b72; box-shadow: 0 0 18px rgba(255,123,114,0.2); }
+        }
+
+        /* Dashed weak line: repo → doc (rare updates) */
+        /* repo right: 330+130=460, doc left: 960-210=750, width=290 */
+        .s1-weakline {
+            position: absolute; left: 460px; top: 108px; width: 290px; height: 2px;
+            background: repeating-linear-gradient(
+                90deg, #30363d 0, #30363d 6px, transparent 6px, transparent 14px
+            );
+        }
+        /* Slow rare-update dot traveling along weak line */
+        #slide1.active .dot-rare {
+            background: #6e7681; box-shadow: 0 0 5px #484f58;
+            animation: fly-right 4s infinite linear 1s;
+        }
+        .s1-weaklabel {
+            position: absolute; left: 558px; top: 88px;
+            font-family: 'Inter'; font-size: 0.68rem; color: #484f58;
+            font-style: italic;
+        }
+
+        /* Stale doc: top-right */
+        #slide1 .doc-card {
+            position: absolute; right: 0; top: 34px;
+        }
+        #slide1.active .doc-card { animation: stale-pulse 5s infinite ease-in-out; }
+        @keyframes stale-pulse {
+            0%,100% { opacity: 1; }
+            60%     { opacity: 0.45; }
+        }
+
+        /* Vertical beam: repo bottom → agent */
+        /* repo bottom: 44+130=174 */
+        .s1-vbeam {
+            position: absolute; left: 394px; top: 174px;
+            width: 3px; height: 115px;
+            background: linear-gradient(180deg, #d2a8ff, rgba(210,168,255,0.1));
+            border-radius: 2px;
+        }
+        /* Dots traveling down */
+        .dot-down { position: absolute; width: 8px; height: 8px; border-radius: 50%; left: -2.5px; opacity: 0; }
+        #slide1.active .dot-down {
+            background: #d2a8ff; box-shadow: 0 0 6px #d2a8ff;
+            animation: fly-down 1.2s infinite linear;
+        }
+        @keyframes fly-down { 0% { top: 0; opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+        /* Vertical beam label */
+        .s1-vbeam-label {
+            position: absolute; left: 406px; top: 208px;
+            font-family: 'Inter'; font-size: 0.67rem; color: #6e7681;
+            font-style: italic; white-space: nowrap;
+        }
+
+        /* AI Agent: bottom-center (below repo) */
+        /* repo center x=395, agent width=240, left=395-120=275, bottom=15 */
+        .s1-agent {
+            position: absolute; left: 268px; bottom: 15px;
+            width: 254px;
+            background: rgba(210,168,255,0.05);
+            border: 1.5px solid rgba(210,168,255,0.3);
+            border-radius: 12px; padding: 12px 16px;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .s1-agent-icon { font-size: 2rem; flex-shrink: 0; }
+        .s1-agent-body { display: flex; flex-direction: column; gap: 4px; }
+        .s1-agent-name { font-weight: 700; font-size: 0.9rem; color: #d2a8ff; }
+        .s1-agent-status {
+            font-family: 'Inter'; font-size: 0.72rem; color: #8b949e;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .spin {
+            display: inline-block;
+            animation: spin 1.2s linear infinite;
+        }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        #slide1.active .s1-agent { animation: agent-tired 4s infinite ease-in-out; }
+        @keyframes agent-tired {
+            0%,100% { border-color: rgba(210,168,255,0.3); }
+            50%     { border-color: rgba(248,81,73,0.5); box-shadow: 0 0 16px rgba(248,81,73,0.12); }
+        }
+
+
+        /* ======================================================
+           SLIDE 2 — THE SOLUTION
+           Visual: Repo → Tracker → Living Doc (top pipeline)
+                   Actors all read from Living Doc (bottom)
+           ====================================================== */
+        .s2-wrap {
+            position: relative;
+            width: 980px; height: 420px;
+        }
+
+        /* TOP PIPELINE ----------------------------------------- */
+
+        /* Repo (small, top-left) */
+        .s2-repo {
+            position: absolute; left: 0; top: 60px;
+            width: 110px; height: 110px;
+            background: #161b22; border: 2px solid #30363d; border-radius: 14px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
+        }
+        .s2-repo-icon  { font-size: 2rem; }
+        .s2-repo-label { font-family: 'Inter'; font-size: 0.65rem; color: #8b949e; }
+
+        /* Beam: repo → tracker */
+        .bh-r2t { position: absolute; left: 110px; top: 114px; width: 80px; height: 3px;
+            background: linear-gradient(90deg, #8b949e, #58a6ff); border-radius: 2px; }
+        .bh-r2t .dot { background: #58a6ff; box-shadow: 0 0 6px #58a6ff; }
+        #slide2.active .bh-r2t .dot { animation: fly-right 1s infinite linear; }
+
+        /* Tracker engine */
+        .s2-engine {
+            position: absolute; left: 190px; top: 40px;
+            width: 165px; height: 150px;
+            background: rgba(13,17,23,0.95); border: 2px solid #58a6ff; border-radius: 22px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+            z-index: 10;
+        }
+        #slide2.active .s2-engine { animation: eng-pulse 2.5s infinite ease-in-out; }
+        @keyframes eng-pulse {
+            0%,100% { box-shadow: 0 0 18px rgba(88,166,255,0.15); }
+            50%     { box-shadow: 0 0 50px rgba(88,166,255,0.45), inset 0 0 18px rgba(88,166,255,0.1); }
+        }
+        .eng-icon  { font-size: 2.2rem; }
+        .eng-name  { font-weight: 900; font-size: 0.82rem; color: #58a6ff; text-align: center; line-height: 1.35; }
+        .eng-sub   { font-family: 'Inter'; font-size: 0.65rem; color: #6e7681; text-align: center; margin-top: 2px; }
+
+        /* "Auto-monitors PRs" label above beam */
+        .beam-label {
+            position: absolute; font-family: 'Inter'; font-size: 0.7rem;
+            color: #6e7681; white-space: nowrap;
+        }
+
+        /* Beam: tracker → doc */
+        .bh-t2d { position: absolute; left: 355px; top: 114px; width: 120px; height: 3px;
+            background: linear-gradient(90deg, #58a6ff, #3fb950); border-radius: 2px;
+            opacity: 0;
+        }
+        #slide2.active .bh-t2d { animation: fade-in 0.4s forwards 1.2s; }
+        .bh-t2d .dot { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+        #slide2.active .bh-t2d .dot { animation: fly-right 1s infinite linear 1.3s; }
+
+        /* Fresh doc (top-right) */
+        #slide2 .doc-card {
+            position: absolute; right: 0; top: 30px;
+            opacity: 0;
+        }
+        #slide2.active .doc-card { animation: pop-in 0.5s ease forwards 1.3s; }
+
+
+        /* DIVIDER: "Mọi người đọc từ 1 nguồn duy nhất" */
+        .s2-divider {
+            position: absolute; top: 225px; left: 475px;
+            width: 210px; /* same as doc-card */
+            display: flex; flex-direction: column; align-items: center; gap: 6px;
+            opacity: 0;
+        }
+        #slide2.active .s2-divider { animation: fade-in 0.4s forwards 1.8s; }
+        .divider-line { width: 1px; height: 40px; background: rgba(63,185,80,0.4); }
+        .divider-badge {
+            font-family: 'Inter'; font-size: 0.68rem; font-weight: 600;
+            padding: 4px 12px; border-radius: 20px;
+            background: rgba(63,185,80,0.1); border: 1px solid rgba(63,185,80,0.3); color: #3fb950;
+            white-space: nowrap;
+        }
+
+        /* BOTTOM: Actors reading from the doc */
+        .s2-actors {
+            position: absolute; bottom: 10px;
+            display: flex; gap: 16px;
+            opacity: 0;
+        }
+        #slide2.active .s2-actors { animation: slide-up 0.5s ease forwards 2.0s; }
+
+        /* Position actors centered under doc card */
+        /* Doc card right:0, width:210 in 980px container → left:770, center:875 */
+        /* Center actors under doc center */
+        .s2-actors { right: 0; }
+
+        /* Vertical beams from each actor top up to doc bottom */
+        /* Doc bottom: top:30 + doc height ~190 = 220px from top. Actors at bottom:10 + actor height ~42px → top ≈ 420-52=368. Gap = 368-220 = 148px */
+        .actor-beam {
+            position: absolute; width: 2px;
+            background: linear-gradient(0deg, rgba(63,185,80,0.5), transparent);
+            border-radius: 1px; opacity: 0;
+        }
+        #slide2.active .actor-beam-1 { animation: fade-in 0.3s forwards 2.1s; }
+        #slide2.active .actor-beam-2 { animation: fade-in 0.3s forwards 2.2s; }
+        #slide2.active .actor-beam-3 { animation: fade-in 0.3s forwards 2.3s; }
+
+        /* Beam from VN actor (right:0 actors, first child ~right:130+70=200 from right... this is complex)
+           Let me position beams absolute in s2-wrap */
+        .ab { position: absolute; width: 2px; border-radius: 1px;
+              background: linear-gradient(0deg, rgba(63,185,80,0.4), transparent); opacity: 0; }
+        /* actors bottom:10, height~42 → actor top from wrap = 420-52=368. Doc bottom = 30+190=220. height = 368-220 = 148 */
+        .ab-1 { left: 793px; top: 222px; height: 146px; }   /* under VN actor center */
+        .ab-2 { left: 876px; top: 222px; height: 146px; }   /* under JP actor center */
+        .ab-3 { left: 956px; top: 222px; height: 146px; }   /* under AI actor center */
+
+        #slide2.active .ab-1 { animation: fade-in 0.3s forwards 2.1s; }
+        #slide2.active .ab-2 { animation: fade-in 0.3s forwards 2.25s; }
+        #slide2.active .ab-3 { animation: fade-in 0.3s forwards 2.4s; }
+
+
+        /* ======================================================
+           NAV
+           ====================================================== */
+        .controls {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 12px; z-index: 100;
+        }
+        .btn {
+            background: rgba(255,255,255,0.07); border: 1px solid #30363d; color: #e6edf3;
+            padding: 9px 24px; border-radius: 30px; cursor: pointer;
+            font-family: 'Inter'; font-weight: 600; font-size: 0.95rem; transition: all 0.2s;
+        }
+        .btn:hover:not(:disabled) { background: #58a6ff; border-color: #58a6ff; }
+        .btn:disabled { opacity: 0.2; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- ===========================
+         SLIDE 1: THE PROBLEM
+         =========================== -->
+    <div class="slide active" id="slide1">
+        <h1>Source Code Thay Đổi, <span style="color:#f85149">Agent Liên Tục Mất Context</span></h1>
+        <p class="subtitle">
+            VN Team và JP Team liên tục push commit — source code thay đổi từng ngày.
+            AI Agent phía dưới phải đọc lại toàn bộ để build context, nhưng vừa xong lại có commit mới.
+            Tài liệu thì thỉnh thoảng mới được cập nhật một lần.
+        </p>
+
+        <div class="s1-wrap">
+
+            <!-- Teams: top-left -->
+            <div class="actor actor-vn s1-team s1-vn">🇻🇳 VN Team</div>
+            <div class="actor actor-jp s1-team s1-jp">🇯🇵 JP Team</div>
+
+            <!-- Annotation: commits liên tục -->
+            <div class="s1-commit-label">commits liên tục →</div>
+
+            <!-- Horizontal particle paths: teams → repo -->
+            <div class="p-path pp-vn">
+                <div class="dot dot-vn" style="animation-delay:0s"></div>
+                <div class="dot dot-vn" style="animation-delay:0.42s"></div>
+            </div>
+            <div class="p-path pp-jp">
+                <div class="dot dot-jp" style="animation-delay:0.2s"></div>
+                <div class="dot dot-jp" style="animation-delay:0.62s"></div>
+            </div>
+
+            <!-- Repository: upper-center -->
+            <div class="s1-repo">
+                <div class="s1-repo-icon">💻</div>
+                <div class="s1-repo-label">Source Code</div>
+                <div class="s1-repo-badge">liên tục thay đổi</div>
+            </div>
+
+            <!-- Weak dashed line: repo → doc (rare) -->
+            <div class="s1-weakline">
+                <div class="dot dot-rare" style="animation-delay:0s"></div>
+            </div>
+            <div class="s1-weaklabel">thỉnh thoảng mới update</div>
+
+            <!-- Stale document: top-right (THE ANCHOR) -->
+            <div class="doc-card stale">
+                <div class="dc-icon-row">
+                    <span class="dc-icon">📄</span>
+                    <div class="dc-title">Spec Document</div>
+                </div>
+                <div class="dc-tag">⚠ Lỗi thời</div>
+                <div class="dc-timestamp">🕒 Cập nhật: 3 tháng trước</div>
+                <div class="dc-lines">
+                    <div class="dc-line" style="width:75%"></div>
+                    <div class="dc-line" style="width:50%"></div>
+                    <div class="dc-line" style="width:65%"></div>
+                </div>
+            </div>
+
+            <!-- Vertical beam: repo → agent -->
+            <div class="s1-vbeam">
+                <div class="dot-down" style="animation-delay:0s"></div>
+                <div class="dot-down" style="animation-delay:0.6s"></div>
+            </div>
+            <div class="s1-vbeam-label">đọc lại source code</div>
+
+            <!-- AI Agent: bottom-center, exhausted -->
+            <div class="s1-agent">
+                <div class="s1-agent-icon">🤖</div>
+                <div class="s1-agent-body">
+                    <div class="s1-agent-name">AI Agent</div>
+                    <div class="s1-agent-status">
+                        <span class="spin">⟳</span> Re-generate context sau mỗi commit
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- ===========================
+         SLIDE 2: THE SOLUTION
+         =========================== -->
+    <div class="slide" id="slide2">
+        <h1>GitHub Tracker — <span style="color:#3fb950">Một Nguồn Sự Thật</span></h1>
+        <p class="subtitle">
+            Tracker tự động theo dõi mọi thay đổi của repository và duy trì một tài liệu sống —
+            luôn phản ánh đúng trạng thái hiện tại.
+            AI và cả team chỉ cần đọc từ <strong style="color:#e6edf3">một nơi duy nhất</strong>.
+        </p>
+
+        <div class="s2-wrap">
+            <!-- Repo (input, small) -->
+            <div class="s2-repo">
+                <div class="s2-repo-icon">💻</div>
+                <div class="s2-repo-label">Repository</div>
+            </div>
+
+            <!-- Beam: repo → tracker -->
+            <div class="bh-r2t">
+                <div class="dot" style="animation-delay:0s"></div>
+                <div class="dot" style="animation-delay:0.5s"></div>
+            </div>
+
+            <!-- GitHub Tracker Engine -->
+            <div class="s2-engine">
+                <div class="eng-icon">🤖</div>
+                <div class="eng-name">GitHub<br>Tracker</div>
+                <div class="eng-sub">Tự động theo dõi PR</div>
+            </div>
+
+            <!-- Beam: tracker → doc -->
+            <div class="bh-t2d">
+                <div class="dot" style="animation-delay:0.1s"></div>
+                <div class="dot" style="animation-delay:0.6s"></div>
+            </div>
+            <div class="beam-label" style="left:360px; top:96px;">auto-sync</div>
+
+            <!-- Fresh document (THE ANCHOR — same card, now alive) -->
+            <div class="doc-card fresh">
+                <div class="dc-icon-row">
+                    <span class="dc-icon">📄</span>
+                    <div class="dc-title">Spec Document</div>
+                </div>
+                <div class="dc-tag">✅ Luôn cập nhật</div>
+                <div class="dc-timestamp">⚡ Cập nhật: Vừa xong</div>
+                <div class="dc-lines">
+                    <div class="dc-line" style="width:90%"></div>
+                    <div class="dc-line" style="width:75%"></div>
+                    <div class="dc-line" style="width:85%"></div>
+                </div>
+            </div>
+
+            <!-- Divider: doc → actors -->
+            <div class="s2-divider">
+                <div class="divider-line"></div>
+                <div class="divider-badge">Mọi người đọc từ đây</div>
+                <div class="divider-line"></div>
+            </div>
+
+            <!-- Vertical beams: doc → actors -->
+            <div class="ab ab-1"></div>
+            <div class="ab ab-2"></div>
+            <div class="ab ab-3"></div>
+
+            <!-- Bottom actors: all reading from the doc -->
+            <div class="s2-actors">
+                <div class="actor actor-vn">🇻🇳 VN Dev</div>
+                <div class="actor actor-jp">🇯🇵 JP Dev</div>
+                <div class="actor actor-ai">🤖 AI Agent</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="controls">
+    <button class="btn" id="prevBtn" disabled>← Vấn Đề</button>
+    <button class="btn" id="nextBtn">Giải Pháp →</button>
+</div>
+
+<script>
+    const s1   = document.getElementById('slide1');
+    const s2   = document.getElementById('slide2');
+    const prev = document.getElementById('prevBtn');
+    const next = document.getElementById('nextBtn');
+
+    function activate(show, hide) {
+        show.classList.remove('active');
+        void show.offsetWidth; // reflow → restart animations
+        show.classList.add('active');
+        hide.classList.remove('active');
+    }
+
+    next.addEventListener('click', () => { activate(s2, s1); next.disabled = true;  prev.disabled = false; });
+    prev.addEventListener('click', () => { activate(s1, s2); prev.disabled = true;  next.disabled = false; });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' && !next.disabled) next.click();
+        if (e.key === 'ArrowLeft'  && !prev.disabled) prev.click();
+    });
+</script>
+</body>
+</html>
